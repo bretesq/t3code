@@ -28,7 +28,7 @@ import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 interface SplitThreadProps {
   readonly source: ScopedThreadRef;
   readonly excluded: readonly ScopedThreadRef[];
-  readonly onSplit: (direction: "right" | "below", target: ScopedThreadRef | null) => void;
+  readonly onSplit: (direction: "right" | "below" | "tab", target: ScopedThreadRef | null) => void;
 }
 
 function SplitThreadPicker({
@@ -133,11 +133,16 @@ function SplitThreadPicker({
 
 export function SplitThreadControls({ source, excluded, onSplit }: SplitThreadProps) {
   const gt = useGT();
-  const [open, setOpen] = useState<"right" | "below" | null>(null);
+  const [open, setOpen] = useState<"right" | "below" | "tab" | null>(null);
   return (
     <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
-      {(["right", "below"] as const).map((direction) => {
-        const label = direction === "right" ? gt`Split right` : gt`Split below`;
+      {(["right", "below", "tab"] as const).map((direction) => {
+        const label =
+          direction === "right"
+            ? gt`Split right`
+            : direction === "below"
+              ? gt`Split below`
+              : gt`Add thread tab`;
         return (
           <Popover
             key={direction}
@@ -148,7 +153,7 @@ export function SplitThreadControls({ source, excluded, onSplit }: SplitThreadPr
               label={
                 <span className="inline-flex items-center gap-2">
                   {label}
-                  <Kbd>{threadTileShortcutLabel(direction)}</Kbd>
+                  {direction !== "tab" ? <Kbd>{threadTileShortcutLabel(direction)}</Kbd> : null}
                 </span>
               }
               side="bottom"
@@ -157,7 +162,7 @@ export function SplitThreadControls({ source, excluded, onSplit }: SplitThreadPr
                 <PopoverTrigger
                   render={
                     <Button
-                      variant="outline"
+                      variant={direction === "tab" ? "ghost" : "outline"}
                       size="xs"
                       aria-label={label}
                       data-thread-split={direction}
@@ -167,12 +172,22 @@ export function SplitThreadControls({ source, excluded, onSplit }: SplitThreadPr
                 />
               }
             >
-              {direction === "right" ? (
+              {direction === "tab" ? (
+                <PlusIcon className="size-4" />
+              ) : direction === "right" ? (
                 <Columns2Icon className="size-4" />
               ) : (
                 <Rows2Icon className="size-4" />
               )}
-              <span className="hidden @min-[480px]/chat-header:inline">{label}</span>
+              <span
+                className={
+                  direction === "tab"
+                    ? "hidden @min-[820px]/chat-header:inline"
+                    : "hidden @min-[480px]/chat-header:inline"
+                }
+              >
+                {label}
+              </span>
             </SharedTooltipTrigger>
             <PopoverPopup width="md" align="end" padding="none" aria-label={label}>
               <SplitThreadPicker

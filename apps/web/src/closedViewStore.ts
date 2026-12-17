@@ -59,7 +59,13 @@ const isClosedViewEntry = (entry: unknown): entry is ClosedViewEntry => {
   if (!view || typeof view.id !== "string" || !isThreadRef(view.threadRef)) return false;
   if (view.kind === "browser") return isSnapshot(view.snapshot);
   if (view.kind !== "panel-tab") return false;
-  const surface = view.surface;
+  return isRestorablePanelSurface(view.surface);
+};
+
+export const isRestorablePanelSurface = (
+  value: unknown,
+): value is Exclude<RightPanelSurface, { kind: "terminal" }> => {
+  const surface = value as RightPanelSurface | null;
   if (!surface || typeof surface.id !== "string") return false;
   switch (surface.kind) {
     case "diff":

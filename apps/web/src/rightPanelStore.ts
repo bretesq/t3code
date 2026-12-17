@@ -494,7 +494,7 @@ export function pullRequestSurface(target: {
 }
 
 /** A pending link belongs to the click that made it, not to a reload or a reopen. */
-const withoutReveal = (surface: RightPanelSurface): RightPanelSurface => {
+export const withoutReveal = (surface: RightPanelSurface): RightPanelSurface => {
   if (surface.kind !== "pull-request" || surface.revealUrl === undefined) return surface;
   const { revealUrl: _pending, ...rest } = surface;
   return rest;
@@ -1803,6 +1803,12 @@ export function withoutConversationSurfaces(state: ThreadRightPanelState): Threa
   }
   const fallback = surfaces[0];
   return fallback ? { ...state, surfaces, activeSurfaceId: fallback.id } : EMPTY_THREAD_STATE;
+}
+
+export function restoreThreadRightPanel(ref: ScopedThreadRef, panel: ThreadRightPanelState) {
+  useRightPanelStore.setState((state) =>
+    userActionOnThread(state, scopedThreadKey(ref), () => panel, false),
+  );
 }
 
 export function selectThreadRightPanelState(

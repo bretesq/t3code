@@ -542,6 +542,54 @@ it("reopens a saved layout with the active pane and drafts intact after maximizi
   await expect.element(first.getByTestId("composer-editor")).toHaveFocus();
 });
 
+it("keeps drafts in separate tabs while splitting a tab group and rearranging five panes", async () => {
+  await page.viewport(1730, 990);
+  const main = threadWithHistory("original", 1);
+  const second = threadWithHistory("another", 1);
+  const others = ["north", "south", "east", "west"].map((id) => threadWithHistory(id, 1));
+  using _environment = installFakeEnvironment([main, second, ...others], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${main.id}`] }),
+  );
+  await router.load();
+  using _tiles = { [Symbol.dispose]: () => useThreadTileStore.getState().setThreads([]) };
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await insertText("Draft one");
+  const addTab = page.getByRole("button", { name: "Add thread tab", exact: true });
+  await userEvent.click(addTab);
+  await userEvent.click(page.getByRole("option", { name: second.title, exact: false }));
+  const firstTab = page.getByRole("tab", { name: main.title, exact: false });
+  await expect.element(firstTab).toBeVisible();
+  await userEvent.click(editor);
+  await insertText("Draft two");
+  await userEvent.click(firstTab);
+  await expect.element(editor).toHaveTextContent("Draft one");
+  const first = page.getByRole("region", { name: main.title });
+  for (const other of others) {
+    await userEvent.click(first.getByRole("button", { name: "Split right", exact: true }));
+    await userEvent.click(page.getByRole("option", { name: other.title, exact: false }));
+    await expect.element(page.getByRole("region", { name: other.title })).toBeVisible();
+  }
+  await userEvent.click(first.getByRole("button", { name: "Saved layouts" }));
+  await userEvent.click(page.getByRole("button", { name: "Grid", exact: true }));
+  await userEvent.click(page.getByRole("tab", { name: second.title, exact: false }));
+  await expect
+    .element(page.getByRole("region", { name: second.title }).getByTestId("composer-editor"))
+    .toHaveTextContent("Draft two");
+  expect(document.querySelectorAll("[data-thread-tile]")).toHaveLength(5);
+  expect(useThreadTileStore.getState().threads).toHaveLength(6);
+  await userEvent.click(page.getByRole("button", { name: `Close ${second.title}`, exact: true }));
+  await expect.element(first.getByTestId("composer-editor")).toHaveTextContent("Draft one");
+  expect(useThreadTileStore.getState().threads).toHaveLength(5);
+  expect(readComposerDraftPrompt(scopeThreadRef(ENVIRONMENT_ID, second.id))).toBe("Draft two");
+});
+
 it("a rejected send leaves the timeline when a new draft was typed meanwhile", async () => {
   const thread = threadWithHistory("rejected-send", 1);
   using _environment = installFakeEnvironment([thread], {

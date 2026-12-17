@@ -1,3 +1,4 @@
+import "~/index.css";
 import { memo, useRef } from "react";
 import { describe, expect, it } from "vite-plus/test";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
@@ -7,6 +8,8 @@ import { ThreadTileDropTarget } from "../ThreadTileDrag";
 import {
   THREAD_CONTEXT_DROP_EVENT,
   dropThreadContext,
+  endThreadContextDrag,
+  moveThreadContextDrag,
   threadContextDropTargetProps,
   useThreadContextDrop,
 } from "./threadContextDrag";
@@ -39,22 +42,65 @@ describe("useThreadContextDrop", () => {
     const source = { environmentId: ENVIRONMENT_ID, threadId: "source" as ThreadId };
     const destination = { environmentId: ENVIRONMENT_ID, threadId: "destination" as ThreadId };
     const drafts = new Map<string, Array<ThreadId>>([["draft", []]]);
-    const opened: ScopedThreadRef[] = [];
+    const opened: string[] = [];
     await using screen = await render(
       <div data-thread-tile="destination">
         <ComposerDropTarget draftKey="draft" drafts={drafts} />
-        <ThreadTileDropTarget source={destination} onDrop={(ref) => opened.push(ref)} />
+        <ThreadTileDropTarget
+          source={destination}
+          onDrop={(ref, zone, origin) => opened.push(ref.threadId + "-" + zone + "-" + origin)}
+        />
       </div>,
     );
     const rect = screen.getByText("draft").element().getBoundingClientRect();
-    const point = { x: rect.left + 1, y: rect.top + 1 };
+    const point = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
     dropThreadContext(point, [source]);
     expect(drafts.get("draft")).toEqual([source.threadId]);
     expect(opened).toEqual([]);
 
     dropThreadContext(point, [source], "pane");
     expect(drafts.get("draft")).toEqual([source.threadId]);
-    expect(opened).toEqual([source]);
+    expect(opened).toEqual(["source-center-pane"]);
+  });
+
+  it("splits at a single chat's edges and uses the release position after crossing zones", async () => {
+    const source = { environmentId: ENVIRONMENT_ID, threadId: "source" as ThreadId };
+    const destination = { environmentId: ENVIRONMENT_ID, threadId: "destination" as ThreadId };
+    const drops: string[] = [];
+    await using screen = await render(
+      <div data-slot="sidebar-inset" className="relative h-56 w-64">
+        <div data-tile-drop-host className="contents">
+          <div data-testid="chat" className="size-full" />
+          <ThreadTileDropTarget
+            source={destination}
+            onDrop={(_, zone, origin) => drops.push(origin + "-" + zone)}
+          />
+        </div>
+      </div>,
+    );
+    const bounds = screen.getByTestId("chat").element().getBoundingClientRect();
+    const overlay = screen.container.querySelector("[data-thread-tile-drop]")!;
+    const center = { x: bounds.left + bounds.width / 2, y: bounds.top + bounds.height / 2 };
+    const left = { ...center, x: bounds.left + 1 };
+    const right = { ...center, x: bounds.right - 1 };
+    const top = { ...center, y: bounds.top + 1 };
+    const bottom = { ...center, y: bounds.bottom - 1 };
+    expect(dropThreadContext(center, [source])).toBe(false);
+    expect(dropThreadContext(left, [destination])).toBe(false);
+    expect(dropThreadContext(top, [source, destination])).toBe(false);
+    const ghost = { title: "thread", count: 1 };
+    try {
+      moveThreadContextDrag(left, ghost, source);
+      expect(overlay.getAttribute("data-thread-context-over")).toBe("left");
+      moveThreadContextDrag(top, ghost, source);
+      expect(overlay.getAttribute("data-thread-context-over")).toBe("top");
+      dropThreadContext(right, [source]);
+    } finally {
+      endThreadContextDrag();
+    }
+    expect(overlay.hasAttribute("data-thread-context-over")).toBe(false);
+    dropThreadContext(bottom, [source]);
+    expect(drops).toEqual(["thread-right", "thread-bottom"]);
   });
 
   it("drops into the last rendered thread's draft when the memoized target is reused", async () => {
@@ -73,7 +119,11 @@ describe("useThreadContextDrop", () => {
     const target = screen.container.querySelector("[data-drop-target]");
     expect(target).not.toBeNull();
     await act(() => {
-      target!.dispatchEvent(new CustomEvent(THREAD_CONTEXT_DROP_EVENT, { detail: [dropped] }));
+      target!.dispatchEvent(
+        new CustomEvent(THREAD_CONTEXT_DROP_EVENT, {
+          detail: { threads: [dropped], zone: "center", origin: "thread" },
+        }),
+      );
     });
 
     expect(drafts.get("thread-b")).toEqual(["thread-dropped"]);

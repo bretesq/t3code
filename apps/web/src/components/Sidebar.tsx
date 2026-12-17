@@ -199,7 +199,8 @@ import {
 } from "./threadActionMenu.logic";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { popOutThread } from "../threadPopoutActions";
-import { MAX_THREAD_TILES, useThreadTileStore } from "../threadTileStore";
+import { splitTile } from "../threadTileLayout";
+import { useThreadTileStore } from "../threadTileStore";
 import {
   applySidebarThreadDrop,
   groupSidebarThreadsByProject,
@@ -2797,7 +2798,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
   const canTileThreads = (refs: readonly ScopedThreadRef[]) =>
     !isMobile &&
     refs.length >= 2 &&
-    refs.length <= MAX_THREAD_TILES &&
     new Set(refs.map(scopedThreadKey)).size === refs.length &&
     !refs.some(isThreadPoppedOut);
 
@@ -3269,9 +3269,16 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
           case "ungroup":
             void setThreadGroups(ungrouped([thread]));
             return;
-          case "tile":
-            tileThreads(nextTiles);
+          case "tile": {
+            const { layout, setLayout } = useThreadTileStore.getState();
+            if (addingToTiles && layout && routeThreadRef && canTileThreads(nextTiles)) {
+              setLayout(splitTile(layout, routeThreadRef, "right", threadRef), routeThreadRef);
+              clearSelection();
+            } else {
+              tileThreads(nextTiles);
+            }
             return;
+          }
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);
             else popOutThread(threadRef);

@@ -23136,7 +23136,6 @@
   "e2baeef0dacc7540": ["Delete layout \"", ["name"], "\"? Your threads will stay open."],
   "3226749faee28c15": "Layout name",
   "44b35526644a4fe0": "Replace",
-  "ebfd92cb8b1453f6": "Split a thread to save a layout.",
   "99c2550d488ada5f": ["Delete layout \"", ["name"], "\""],
   "4c8ef9621db59a9b": "Previous pane",
   "f3a3d5f899ab194e": "Next pane",
@@ -23144,5 +23143,15 @@
   "7b0784a23ddb38d7": "Open thread here",
   "46e0242e6910f932": "Swap panes",
   "2209bc5291fa4ddb": "Restore panes",
-  "2ff48869ab7473e1": "Maximize pane"
+  "2ff48869ab7473e1": "Maximize pane",
+  "cc10d4567a331635": "Add thread tab",
+  "46ef16d72c0ec8c4": "Columns",
+  "1fd9c2b27316619a": "Rows",
+  "508d233570f803e1": "Grid",
+  "bf26be3e6f845260": "Primary + stack",
+  "ecb472bee8a9a28b": "Quick layouts",
+  "10638ed211eb5cf1": "Saves tabs, panels, open files and terminal layout.",
+  "41bb62f43ce5990d": "Split a pane or add a tab to save a layout.",
+  "20c069b809e4e583": "Split left",
+  "969b4c85c812c3ac": "Split above"
 }

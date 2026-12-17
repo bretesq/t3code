@@ -28,7 +28,7 @@ In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right
 
 ## Tiled threads
 
-On desktop and in wide web windows, split the active pane and choose another thread or start a new one. You can tile up to four threads.
+On desktop and in wide web windows, split the active pane and choose another thread or start a new one. When the panes need more room, scroll to reach the rest of the layout.
 
 | Action        | Shortcut      |
 | ------------- | ------------- |
@@ -39,9 +39,15 @@ On desktop and in wide web windows, split the active pane and choose another thr
 
 On macOS, use Option for Alt. These shortcuts work outside terminals and yield to configured keybindings. Switching panes also works while a pane is maximized.
 
-Drag a pane by the grip in its header to swap it with another pane. Drop a sidebar thread on a pane to replace its contents, or on the composer to attach a reference. Replacing a thread leaves its draft intact.
+Drag a sidebar thread to any edge of a chat to split it there. Drop it in the center of a tiled pane to replace the selected thread, or on the composer to attach a reference. Drag the grip in a pane header to move the whole pane and its tabs to an edge or swap with another pane in the center.
 
-Open **Saved layouts** in the thread header to name an arrangement or reopen it on this device. **Maximize pane** keeps the arrangement available through **Restore panes**. **Exit tiled view** returns to one thread and keeps named layouts.
+Use **Add thread tab** (+) next to the split controls to group sessions in one pane. With a tab focused, use the arrow keys to switch tabs and Delete to close one. Closing a tab keeps its thread and draft. Status icons show running work, pending approvals, questions, errors and unread completions.
+
+Open **Saved layouts** in a thread header. Choose **Columns**, **Rows**, **Grid**, or **Primary + stack** to rearrange panes. The last option gives the active pane more space.
+
+Save a named workspace to reopen its panes, tabs, project files, thread details and terminal layout on this device. Restoring keeps newer file tabs and reuses available sessions. Closed terminals stay closed.
+
+**Maximize pane** keeps the arrangement available through **Restore panes**. **Exit tiled view** returns to one thread and keeps named layouts.
 
 ## Copy pull request and thread references
 

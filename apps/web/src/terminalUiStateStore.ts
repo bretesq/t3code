@@ -492,6 +492,35 @@ export function selectThreadTerminalUiState(
   );
 }
 
+/** Reapply a layout to live terminals only. Newer groups remain after the saved ones. */
+export function restoreTerminalDrawer(
+  ref: ScopedThreadRef,
+  saved: Pick<
+    ThreadTerminalUiState,
+    "terminalOpen" | "terminalHeight" | "activeTerminalId" | "terminalGroups"
+  >,
+) {
+  useTerminalUiStateStore.setState(({ terminalUiStateByThreadKey }) => ({
+    terminalUiStateByThreadKey: updateTerminalUiStateByThreadKey(
+      terminalUiStateByThreadKey,
+      ref,
+      (current) => {
+        if (!current.terminalIds.length) return current;
+        return normalizeThreadTerminalUiState({
+          ...current,
+          terminalOpen: saved.terminalOpen,
+          terminalHeight: saved.terminalHeight,
+          activeTerminalId: current.terminalIds.includes(saved.activeTerminalId)
+            ? saved.activeTerminalId
+            : current.activeTerminalId,
+          activeTerminalGroupId: "",
+          terminalGroups: [...saved.terminalGroups, ...current.terminalGroups],
+        });
+      },
+    ),
+  }));
+}
+
 function updateTerminalUiStateByThreadKey(
   terminalUiStateByThreadKey: Record<string, ThreadTerminalUiState>,
   threadRef: ScopedThreadRef,

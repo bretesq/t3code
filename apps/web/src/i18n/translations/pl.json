@@ -25082,7 +25082,6 @@
   "e2baeef0dacc7540": ["Usunąć układ „", ["name"], "”? Wątki pozostaną otwarte."],
   "3226749faee28c15": "Nazwa układu",
   "44b35526644a4fe0": "Zastąp",
-  "ebfd92cb8b1453f6": "Podziel widok wątku, aby zapisać układ.",
   "99c2550d488ada5f": ["Usuń układ „", ["name"], "”"],
   "4c8ef9621db59a9b": "Poprzedni kafelek",
   "f3a3d5f899ab194e": "Następny kafelek",
@@ -25090,5 +25089,15 @@
   "7b0784a23ddb38d7": "Otwórz wątek tutaj",
   "46e0242e6910f932": "Zamień kafelki miejscami",
   "2209bc5291fa4ddb": "Przywróć kafelki",
-  "2ff48869ab7473e1": "Maksymalizuj kafelek"
+  "2ff48869ab7473e1": "Maksymalizuj kafelek",
+  "cc10d4567a331635": "Dodaj kartę wątku",
+  "46ef16d72c0ec8c4": "Kolumny",
+  "1fd9c2b27316619a": "Wiersze",
+  "508d233570f803e1": "Siatka",
+  "bf26be3e6f845260": "Główny + stos",
+  "ecb472bee8a9a28b": "Szybkie układy",
+  "10638ed211eb5cf1": "Zapisuje karty, panele, otwarte pliki i układ terminali.",
+  "41bb62f43ce5990d": "Podziel kafelek lub dodaj kartę, aby zapisać układ.",
+  "20c069b809e4e583": "Podziel w lewo",
+  "969b4c85c812c3ac": "Podziel w górę"
 }

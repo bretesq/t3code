@@ -23543,7 +23543,6 @@
   "e2baeef0dacc7540": ["Supprimer la disposition « ", ["name"], " » ? Vos fils resteront ouverts."],
   "3226749faee28c15": "Nom de la disposition",
   "44b35526644a4fe0": "Remplacer",
-  "ebfd92cb8b1453f6": "Scindez la vue d’un fil pour enregistrer une disposition.",
   "99c2550d488ada5f": ["Supprimer la disposition « ", ["name"], " »"],
   "4c8ef9621db59a9b": "Volet précédent",
   "f3a3d5f899ab194e": "Volet suivant",
@@ -23551,5 +23550,15 @@
   "7b0784a23ddb38d7": "Ouvrir le fil ici",
   "46e0242e6910f932": "Intervertir les volets",
   "2209bc5291fa4ddb": "Rétablir les volets",
-  "2ff48869ab7473e1": "Agrandir le volet"
+  "2ff48869ab7473e1": "Agrandir le volet",
+  "cc10d4567a331635": "Ajouter un onglet de fil",
+  "46ef16d72c0ec8c4": "Colonnes",
+  "1fd9c2b27316619a": "Lignes",
+  "508d233570f803e1": "Grille",
+  "bf26be3e6f845260": "Principal + pile",
+  "ecb472bee8a9a28b": "Dispositions rapides",
+  "10638ed211eb5cf1": "Enregistre les onglets, les panneaux, les fichiers ouverts et la disposition des terminaux.",
+  "41bb62f43ce5990d": "Scindez un volet ou ajoutez un onglet pour enregistrer une disposition.",
+  "20c069b809e4e583": "Scinder à gauche",
+  "969b4c85c812c3ac": "Scinder en haut"
 }

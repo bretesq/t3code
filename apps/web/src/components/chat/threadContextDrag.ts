@@ -3,16 +3,30 @@ import type { EnvironmentId, ScopedThreadRef } from "@t3tools/contracts";
 import { type RefObject, useEffect, useEffectEvent, useSyncExternalStore } from "react";
 
 import { isThreadPoppedOut } from "~/threadPopoutStore";
+import type { TileDropEdge } from "~/threadTileLayout";
 import { SidebarPointerSensor } from "../Sidebar.pointer";
 import type { ThreadContextDropRef } from "./threadContextDrop.logic";
 
 export const THREAD_CONTEXT_DROP_EVENT = "t3-thread-context-drop";
 
+export type DragOrigin = "thread" | "pane";
+
+interface ThreadDrop {
+  readonly threads: ReadonlyArray<ThreadContextDropRef>;
+  readonly zone: TileDropEdge;
+  readonly origin: DragOrigin;
+}
+
 export function useThreadContextDrop(
   targetRef: RefObject<EventTarget | null>,
   environmentId: EnvironmentId,
   targetKey: string,
-  onDrop: (refs: ReadonlyArray<ThreadContextDropRef>, isActive: () => boolean) => void,
+  onDrop: (
+    refs: ReadonlyArray<ThreadContextDropRef>,
+    isActive: () => boolean,
+    zone: TileDropEdge,
+    origin: DragOrigin,
+  ) => void,
 ) {
   const handleDrop = useEffectEvent(onDrop);
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes the target element to thread-context drop events and marks old drops inactive
@@ -20,8 +34,10 @@ export function useThreadContextDrop(
     const target = targetRef.current;
     if (!target) return;
     let active = true;
-    const listener = (event: Event) =>
-      handleDrop((event as CustomEvent<ReadonlyArray<ThreadContextDropRef>>).detail, () => active);
+    const listener = (event: Event) => {
+      const { threads, zone, origin } = (event as CustomEvent<ThreadDrop>).detail;
+      handleDrop(threads, () => active, zone, origin);
+    };
     target.addEventListener(THREAD_CONTEXT_DROP_EVENT, listener);
     return () => {
       active = false;
@@ -66,48 +82,64 @@ export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
   );
 }
 
-let overTarget: HTMLElement | null = null;
+type Point = { x: number; y: number };
+type DropTarget = { element: HTMLElement; zone: TileDropEdge };
+let overTarget: DropTarget | null = null;
 
-type DragOrigin = "thread" | "pane";
+function dropZone(point: Point, bounds: DOMRect): TileDropEdge {
+  const x = (point.x - bounds.left) / bounds.width;
+  const y = (point.y - bounds.top) / bounds.height;
+  const horizontal = Math.min(x, 1 - x);
+  const vertical = Math.min(y, 1 - y);
+  if (Math.min(horizontal, vertical) >= 0.2) return "center";
+  if (horizontal < vertical) return x < 0.5 ? "left" : "right";
+  return y < 0.5 ? "top" : "bottom";
+}
 
 function findDropTarget(
-  point: { x: number; y: number },
+  point: Point,
   thread: ScopedThreadRef | undefined,
   origin: DragOrigin,
-): HTMLElement | null {
+): DropTarget | null {
   const hit = document.elementFromPoint(point.x, point.y);
   if (!hit) return null;
-  // A sidebar drop on the composer attaches a reference. A pane grip only swaps panes.
+  // The composer claims sidebar references, even inside the bottom split zone.
   if (origin !== "pane") {
     const composer = hit.closest<HTMLElement>(`[${DROP_TARGET_ATTRIBUTE}]`);
-    if (composer) return composer;
+    if (composer) return { element: composer, zone: "center" };
   }
-  const tile = hit.closest<HTMLElement>("[data-thread-tile]");
-  if (
-    !tile ||
-    !thread ||
-    tile.dataset.threadTile === scopedThreadKey(thread) ||
-    isThreadPoppedOut(thread)
-  )
-    return null;
-  return tile.querySelector<HTMLElement>(":scope > [data-thread-tile-drop]");
+  const host = hit.closest<HTMLElement>("[data-thread-tile], [data-tile-drop-host]");
+  if (!host || !thread || isThreadPoppedOut(thread)) return null;
+  const element = host.querySelector<HTMLElement>(":scope > [data-thread-tile-drop]");
+  if (!element || element.dataset.threadTileDrop === scopedThreadKey(thread)) return null;
+  // The single-thread host uses display:contents. Its overlay fills the positioned sidebar inset.
+  const tiled = host.hasAttribute("data-thread-tile");
+  const frame = tiled ? host : host.closest('[data-slot="sidebar-inset"]');
+  if (!frame) return null;
+  const zone = dropZone(point, frame.getBoundingClientRect());
+  if (!tiled && zone === "center") return null;
+  return { element, zone };
 }
 
 export function moveThreadContextDrag(
-  point: { x: number; y: number },
+  point: Point,
   label: { title: string; count: number },
   thread?: ScopedThreadRef,
   origin: DragOrigin = "thread",
 ) {
   const target = findDropTarget(point, thread, origin);
-  if (target !== overTarget) {
-    overTarget?.removeAttribute(DROP_OVER_ATTRIBUTE);
+  if (target?.element !== overTarget?.element || target?.zone !== overTarget?.zone) {
+    overTarget?.element.removeAttribute(DROP_OVER_ATTRIBUTE);
     if (target) {
-      const swap =
-        target.hasAttribute("data-thread-tile-drop") &&
-        thread &&
-        document.querySelector(`[data-thread-tile="${CSS.escape(scopedThreadKey(thread))}"]`);
-      target.setAttribute(DROP_OVER_ATTRIBUTE, swap ? "swap" : "true");
+      const tile = target.element.hasAttribute("data-thread-tile-drop");
+      const key = thread && CSS.escape(scopedThreadKey(thread));
+      const incoming =
+        tile &&
+        target.zone === "center" &&
+        key &&
+        document.querySelector(`[data-thread-tile="${key}"], [data-thread-tab="${key}"]`);
+      const swap = incoming && !target.element.parentElement?.contains(incoming);
+      target.element.setAttribute(DROP_OVER_ATTRIBUTE, swap ? "swap" : tile ? target.zone : "true");
     }
     overTarget = target;
   }
@@ -115,19 +147,23 @@ export function moveThreadContextDrag(
 }
 
 export function endThreadContextDrag() {
-  overTarget?.removeAttribute(DROP_OVER_ATTRIBUTE);
+  overTarget?.element.removeAttribute(DROP_OVER_ATTRIBUTE);
   overTarget = null;
   setGhost(null);
 }
 
 export function dropThreadContext(
-  point: { x: number; y: number },
+  point: Point,
   threads: ReadonlyArray<ThreadContextDropRef>,
   origin: DragOrigin = "thread",
 ): boolean {
   const target = findDropTarget(point, threads.length === 1 ? threads[0] : undefined, origin);
   if (!target || threads.length === 0) return false;
-  target.dispatchEvent(new CustomEvent(THREAD_CONTEXT_DROP_EVENT, { detail: threads }));
+  target.element.dispatchEvent(
+    new CustomEvent<ThreadDrop>(THREAD_CONTEXT_DROP_EVENT, {
+      detail: { threads, zone: target.zone, origin },
+    }),
+  );
   return true;
 }
 

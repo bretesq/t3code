@@ -5,7 +5,8 @@ import { GripVerticalIcon } from "lucide-react";
 import { useEffect, useRef } from "react";
 
 import { readThreadShell } from "~/state/entities";
-import { startThreadDrag, useThreadContextDrop } from "./chat/threadContextDrag";
+import type { TileDropEdge } from "~/threadTileLayout";
+import { startThreadDrag, useThreadContextDrop, type DragOrigin } from "./chat/threadContextDrag";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
 export function ThreadTileDragHandle({ source }: { source: ScopedThreadRef }) {
@@ -43,24 +44,33 @@ export function ThreadTileDropTarget({
   onDrop,
 }: {
   source: ScopedThreadRef;
-  onDrop: (incoming: ScopedThreadRef) => void;
+  onDrop: (incoming: ScopedThreadRef, zone: TileDropEdge, origin: DragOrigin) => void;
 }) {
   const gt = useGT();
   const ref = useRef<HTMLDivElement>(null);
-  useThreadContextDrop(ref, source.environmentId, scopedThreadKey(source), (threads) => {
-    const incoming = threads[0];
-    if (incoming && threads.length === 1)
-      onDrop(scopeThreadRef(incoming.environmentId, incoming.threadId));
-  });
+  useThreadContextDrop(
+    ref,
+    source.environmentId,
+    scopedThreadKey(source),
+    (threads, _, zone, origin) => {
+      const incoming = threads[0];
+      if (incoming && threads.length === 1)
+        onDrop(scopeThreadRef(incoming.environmentId, incoming.threadId), zone, origin);
+    },
+  );
   return (
     <div
       ref={ref}
-      data-thread-tile-drop
+      data-thread-tile-drop={scopedThreadKey(source)}
       aria-hidden
-      className="group/tile-drop pointer-events-none absolute inset-1 z-50 hidden items-center justify-center rounded-lg border-2 border-primary bg-primary/10 data-thread-context-over:flex"
+      className="group/tile-drop pointer-events-none absolute inset-1 z-50 hidden items-center justify-center rounded-lg border-2 border-primary bg-primary/10 data-thread-context-over:flex data-[thread-context-over=left]:right-1/2 data-[thread-context-over=right]:left-1/2 data-[thread-context-over=top]:bottom-1/2 data-[thread-context-over=bottom]:top-1/2"
     >
       <span className="rounded-lg border bg-popover px-3 py-2 text-sm font-medium text-popover-foreground shadow-md">
-        <span className="group-data-[thread-context-over=swap]/tile-drop:hidden">{gt`Open thread here`}</span>
+        <span className="hidden group-data-[thread-context-over=center]/tile-drop:inline">{gt`Open thread here`}</span>
+        <span className="hidden group-data-[thread-context-over=left]/tile-drop:inline">{gt`Split left`}</span>
+        <span className="hidden group-data-[thread-context-over=right]/tile-drop:inline">{gt`Split right`}</span>
+        <span className="hidden group-data-[thread-context-over=top]/tile-drop:inline">{gt`Split above`}</span>
+        <span className="hidden group-data-[thread-context-over=bottom]/tile-drop:inline">{gt`Split below`}</span>
         <span className="hidden group-data-[thread-context-over=swap]/tile-drop:inline">{gt`Swap panes`}</span>
       </span>
     </div>

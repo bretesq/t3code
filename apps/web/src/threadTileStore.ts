@@ -4,8 +4,13 @@ import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 
 import { createMemoryStorage, resolveStorage } from "./lib/storage";
-import { defaultLayout, layoutThreads, parseTileLayout, type TileLayout } from "./threadTileLayout";
-export { MAX_THREAD_TILES } from "./threadTileLayout";
+import {
+  defaultLayout,
+  layoutThreads,
+  parseTileLayout,
+  selectTileTab,
+  type TileLayout,
+} from "./threadTileLayout";
 
 interface ThreadTileState {
   readonly threads: readonly ScopedThreadRef[];
@@ -17,16 +22,25 @@ interface ThreadTileState {
     threads: readonly ScopedThreadRef[],
     active?: ScopedThreadRef | null,
   ) => void;
-  readonly setLayout: (layout: TileLayout | null, active: ScopedThreadRef | null) => void;
+  readonly setLayout: (
+    layout: TileLayout | null,
+    active: ScopedThreadRef | null,
+    maximized?: boolean,
+  ) => void;
   readonly activate: (ref: ScopedThreadRef | null) => void;
 }
 
 function tileState(layout: TileLayout | null, key: string | null, maximized = false) {
-  if (!layout || "ref" in layout)
+  if (!layout || ("ref" in layout && !layout.tabs?.length))
     return { layout: null, threads: [], activeKey: null, maximized: false };
   const threads = layoutThreads(layout);
-  const activeKey = threads.some((ref) => scopedThreadKey(ref) === key) ? key : null;
-  return { layout, threads, activeKey, maximized: maximized && activeKey !== null };
+  const active = threads.find((ref) => scopedThreadKey(ref) === key);
+  return {
+    layout: active ? selectTileTab(layout, active) : layout,
+    threads,
+    activeKey: active ? key : null,
+    maximized: maximized && !!active && "direction" in layout,
+  };
 }
 
 export const useThreadTileStore = create<ThreadTileState>()(
@@ -45,7 +59,8 @@ export const useThreadTileStore = create<ThreadTileState>()(
       },
       setThreads: (threads, active) =>
         get().setLayout(defaultLayout(threads), active ?? threads[0] ?? null),
-      setLayout: (layout, active) => set(tileState(layout, active && scopedThreadKey(active))),
+      setLayout: (layout, active, maximized) =>
+        set(tileState(layout, active && scopedThreadKey(active), maximized)),
       activate: (ref) => {
         const state = get();
         const key = ref && scopedThreadKey(ref);
@@ -53,7 +68,12 @@ export const useThreadTileStore = create<ThreadTileState>()(
           ? key
           : null;
         if (state.activeKey !== activeKey)
-          set({ activeKey, maximized: activeKey !== null && state.maximized });
+          set({
+            activeKey,
+            layout:
+              state.layout && activeKey && ref ? selectTileTab(state.layout, ref) : state.layout,
+            maximized: activeKey !== null && state.maximized,
+          });
       },
     }),
     {
