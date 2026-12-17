@@ -313,6 +313,24 @@ it.layer(NodeServices.layer)("build-desktop-artifact", (it) => {
       }),
   );
 
+  it.effect("keeps the personal Mac build independent of the release app", () =>
+    Effect.gen(function* () {
+      const config = yield* createBuildConfig(
+        "mac",
+        "dir",
+        "0.1.16-personal.1",
+        false,
+        true,
+        undefined,
+        undefined,
+      );
+      assert.equal(config.appId, "com.bretesq.threadtiles");
+      assert.equal(config.productName, "Thread Tiles");
+      assert.isNull(config.publish);
+      assert.notNestedPropertyVal(config, "mac.protocols[0].schemes[0]", "t3code");
+    }),
+  );
+
   it.effect("omits update feeds for pull request preview builds", () =>
     Effect.gen(function* () {
       const preview = yield* createBuildConfig(

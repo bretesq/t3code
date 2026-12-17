@@ -60,6 +60,18 @@ describe("DesktopEnvironment", () => {
     }),
   );
 
+  it.effect("isolates the personal Mac app from the installed desktop profile", () =>
+    Effect.gen(function* () {
+      const app = yield* makeEnvironment(
+        { isPackaged: true, appVersion: "0.1.16-personal.1" },
+        { T3CODE_HOME: "/Users/alice/.t3" },
+      );
+      assert.equal(app.displayName, "Thread Tiles");
+      assert.equal(app.stateDir, "/Users/alice/.t3-personal/userdata");
+      assert.equal(app.appDataDirectory, "/Users/alice/Library/Application Support/Thread Tiles");
+    }),
+  );
+
   it.effect("keeps implicit development state separate from production state", () =>
     Effect.gen(function* () {
       const development = yield* makeEnvironment(
