@@ -28,7 +28,7 @@ import { startLegacyThreadMigrationToast } from "./components/LegacyThreadMigrat
 import { startGitHubStarPromptSync } from "./components/GitHubStarPrompt";
 import { startPermissionUpdateNotices } from "./components/PermissionUpdateNotice";
 import { startAgentOpenedPreviews } from "./components/preview/agentOpenedPreviews";
-import { startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
+import { isAppModalPage, startMainAppLocationTracking } from "./components/sidebar/mainAppLocation";
 import { startDesktopUpdateLaunchNotice } from "./components/sidebar/updateEverythingRun";
 import { startSlowRpcRequestToasts } from "./components/SlowRpcRequestToastCoordinator";
 import { startThreadNotifications } from "./components/ThreadNotificationCoordinator";
@@ -61,6 +61,7 @@ import {
 } from "./lib/windowControlsOverlay";
 import { startProviderAuthDelivery } from "./providerAuthDelivery";
 import { getRouter, type AppRouter } from "./router";
+import { tileStartupPath, useThreadTileStore } from "./threadTileStore";
 import { useThreadPopoutStore } from "./threadPopoutStore";
 import { appAtomRegistry } from "./rpc/atomRegistry";
 import { environmentProjects } from "./state/projects";
@@ -261,6 +262,9 @@ function startThreadOverlayRetention(router: AppRouter): void {
         : draftSession
           ? scopeThreadRef(draftSession.environmentId, draftSession.threadId)
           : null;
+    if (!isAppModalPage(router.state.location.pathname)) {
+      useThreadTileStore.getState().activate(threadRef);
+    }
     retainThreadOverlaysForThread(threadRef ? scopedThreadKey(threadRef) : null);
   };
   router.subscribe("onResolved", retain);
@@ -282,7 +286,15 @@ export function startAppServices(): AppRouter {
   startProviderAuthDelivery();
 
   // Electron loads the app from a file-backed shell, so hash history avoids path resolution issues.
-  const router = getRouter(isElectron ? createHashHistory() : createBrowserHistory());
+  const history = isElectron ? createHashHistory() : createBrowserHistory();
+  if (isElectron && !window.location.hash) {
+    const path = tileStartupPath(
+      history.location.href,
+      useComposerDraftStore.getState().getDraftIdByRef,
+    );
+    if (path) history.replace(path);
+  }
+  const router = getRouter(history);
 
   if (isElectron) {
     syncDocumentElectronPlatformClasses(navigator.platform);

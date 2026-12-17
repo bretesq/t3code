@@ -63,7 +63,7 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
 }: PanelLayoutControlsProps) {
   const gt = useGT();
   const ownerDocument = useOwnerWindow().document;
-  const closeFromPanelByPointer = useRef(false);
+  const closeFromPanelByPointer = useRef<Element | null>(null);
   const threadPanelToggle = (
     <Toggle
       className="relative shrink-0 [-webkit-app-region:no-drag]"
@@ -142,20 +142,34 @@ export const PanelLayoutControls = memo(function PanelLayoutControls({
           <Toggle
             className="shrink-0 [-webkit-app-region:no-drag]"
             pressed={rightPanelOpen}
-            onPointerDown={() => {
+            onPointerDown={(event) => {
               // The press moves focus onto this button, so read where it was first.
+              const panel = ownerDocument.activeElement?.closest('[data-workspace-area="panel"]');
               closeFromPanelByPointer.current =
                 rightPanelOpen &&
-                ownerDocument.activeElement?.closest('[data-workspace-area="panel"]') != null;
+                panel &&
+                panel.closest("[data-thread-tile]") ===
+                  event.currentTarget.closest("[data-thread-tile]")
+                  ? panel
+                  : null;
             }}
             onPressedChange={(_pressed, { event }) => {
               // Not `instanceof MouseEvent`: a click in a thread pop-out is that window's event.
               const isPointerClick =
                 "detail" in event && typeof event.detail === "number" && event.detail > 0;
-              const shouldFocusChat = isPointerClick && closeFromPanelByPointer.current;
-              closeFromPanelByPointer.current = false;
+              const panel = isPointerClick ? closeFromPanelByPointer.current : null;
+              const tile = panel?.closest("[data-thread-tile]");
+              closeFromPanelByPointer.current = null;
               onToggleRightPanel();
-              if (shouldFocusChat) requestWorkspaceContentFocus(ownerDocument);
+              if (tile) {
+                queueMicrotask(() =>
+                  tile
+                    .querySelector<HTMLElement>(
+                      '[data-chat-column] [data-workspace-area="composer"] [contenteditable="true"]',
+                    )
+                    ?.focus({ preventScroll: true }),
+                );
+              } else if (panel) requestWorkspaceContentFocus(ownerDocument);
             }}
             aria-label={gt`Toggle right panel`}
             data-right-panel-toggle
@@ -213,7 +227,7 @@ export function ThreadPanelHeaderControl(props: PanelLayoutControlsProps) {
   return (
     <div
       className={cn(
-        "absolute top-[var(--workspace-controls-top)] right-[calc(env(safe-area-inset-right)+0.75rem)] z-50 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
+        "absolute top-[var(--workspace-controls-top)] right-[calc(env(safe-area-inset-right)+0.75rem)] @max-[720px]/thread-tile:right-[calc(var(--workspace-controls-right)+6.5rem)] z-50 flex h-[var(--workspace-topbar-height)] items-center [-webkit-app-region:no-drag]",
         mobileSidebarSheetMounted && "hidden",
       )}
       data-workspace-titlebar-controls
@@ -242,7 +256,9 @@ export function WorkspaceTitlebarControls(props: {
     previous.current = { rightPanelOpen, maximized };
     if (!wasOpen || rightPanelOpen || wasMaximized) return;
     const toggle = controlsRef.current?.querySelector("[data-thread-panel-toggle]");
-    const panel = toggle?.ownerDocument.querySelector("[data-preview-panel-mode='inline']");
+    const workspace = toggle?.closest("[data-thread-tile]") ?? toggle?.ownerDocument;
+    const panel = workspace?.querySelector("[data-preview-panel-mode='inline']");
+    if (panel && getComputedStyle(panel).position === "absolute") return;
     const timing = panel?.getAnimations()[0]?.effect?.getTiming();
     if (!toggle || !panel || !timing) return;
     // The header's toggle was just removed, so slide this one in from where it sat.

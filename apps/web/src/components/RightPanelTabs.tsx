@@ -73,6 +73,7 @@ import {
   type ReactNode,
   type Ref,
   type RefObject,
+  use,
   useEffect,
   useEffectEvent,
   useImperativeHandle,
@@ -82,6 +83,7 @@ import {
 } from "react";
 
 import { isElectron } from "~/env";
+import { BackgroundThreadContext } from "./chat/backgroundThread";
 import type { DesktopPreviewOverlay } from "~/previewStateStore";
 import { linkedThreadTitle } from "~/linkedThreadSurface";
 import { isPreviewFileSurface, type RightPanelSurface } from "~/rightPanelStore";
@@ -496,7 +498,7 @@ function RightPanelEmptyState(props: {
   const highlightIndex =
     availableActions.length === 0 ? -1 : Math.min(highlight, availableActions.length - 1);
 
-  // The panel's own window: a thread pop-out's panel must not take the main window's keys.
+  const backgroundThread = use(BackgroundThreadContext);
   const view = useOwnerWindow();
   const handleShortcut = useEffectEvent((event: KeyboardEvent) => {
     if (!props.open) return;
@@ -511,10 +513,11 @@ function RightPanelEmptyState(props: {
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes a capture-phase window keydown listener for surface shortcuts while the menu is mounted
   useEffect(() => {
+    if (backgroundThread) return;
     const handler = (event: KeyboardEvent) => handleShortcut(event);
     view.addEventListener("keydown", handler, true);
     return () => view.removeEventListener("keydown", handler, true);
-  }, [view]);
+  }, [backgroundThread, view]);
 
   const handleKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     if (event.defaultPrevented || event.metaKey || event.ctrlKey || event.altKey) return;
@@ -1464,7 +1467,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
     context: { rightPanelOpen: true, terminalFocus: false },
   });
 
-  // The panel's own window: a thread pop-out's panel must not take the main window's keys.
+  const backgroundThread = use(BackgroundThreadContext);
   const view = useOwnerWindow();
   const addSurfaceMenuBlocked = () =>
     !addSurfaceMenuOpen && view.document.querySelector(LAUNCHER_SHORTCUT_BLOCKING_LAYERS) !== null;
@@ -1492,7 +1495,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
   });
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes document keydown and the desktop menu action (forwarded from a focused browser page) for the new surface shortcut while the panel is open and can add a surface
   useEffect(() => {
-    if (props.open === false || !canAddSurface) return;
+    if (backgroundThread || props.open === false || !canAddSurface) return;
     view.document.addEventListener("keydown", onNewSurfaceKeyDown, true);
     // The browser page that forwards the action is in the main window.
     const unsubscribe =
@@ -1501,7 +1504,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
       view.document.removeEventListener("keydown", onNewSurfaceKeyDown, true);
       unsubscribe?.();
     };
-  }, [props.open, canAddSurface, view]);
+  }, [backgroundThread, props.open, canAddSurface, view]);
 
   const handleAddSurfaceMenuKeyDown = (event: ReactKeyboardEvent<HTMLDivElement>) => {
     const action = surfaceShortcutActionForKey(addSurfaceActions, event.nativeEvent);
@@ -1753,6 +1756,7 @@ export function RightPanelTabs({ ref, ...props }: RightPanelTabsProps) {
         className={cn(
           "flex h-[var(--workspace-topbar-height)] min-h-[var(--workspace-topbar-height)] shrink-0 items-center gap-1 pl-2",
           props.mode === "inline" && !props.layoutControls ? "pr-28" : "pr-3",
+          props.mode === "inline" && !props.maximized && "@max-[720px]/thread-tile:pr-3",
           ownsDesktopTitleBar && "drag-region",
           ownsDesktopTitleBar && "wco:pr-(--workspace-native-controls-inset)",
           props.mode === "inline" && props.maximized && COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS,

@@ -12,7 +12,9 @@ import type {
   ThreadPullRequestLink,
 } from "@t3tools/contracts";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { lazy, Suspense } from "react";
+import { Button } from "../ui/button";
+import { ThreadTileContext } from "../threadTileContext";
+import { lazy, Suspense, use } from "react";
 import { LinkedThreadPane } from "./LinkedThreadPane";
 import SideThreadPane from "./SideThreadPane";
 import { ThreadSubagentsPanel } from "./ThreadSubagentsPanel";
@@ -109,6 +111,7 @@ export function RightPanelSurfaceContent(props: {
 }) {
   const { surface, threadRef, visible, onCloseSurface } = props;
   const gt = useGT();
+  const tile = use(ThreadTileContext);
   if (surface === null) return null;
   switch (surface.kind) {
     case "preview":
@@ -266,6 +269,21 @@ export function RightPanelSurfaceContent(props: {
     case "subagents":
       return <ThreadSubagentsPanel key={scopedThreadKey(threadRef)} threadRef={threadRef} />;
     case "thread":
+      if (
+        tile?.threads.some(
+          (ref) =>
+            ref.environmentId === threadRef.environmentId && ref.threadId === surface.threadId,
+        )
+      ) {
+        return (
+          <div className="flex flex-1 items-center justify-center">
+            <Button
+              variant="outline"
+              onClick={() => props.onOpenInMainView?.(surface)}
+            >{gt`Open in main view`}</Button>
+          </div>
+        );
+      }
       // Not lazy: revealing a suspended tiptap editor tears down its view and crashes the composer.
       return (
         <SideThreadPane

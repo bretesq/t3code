@@ -1,18 +1,77 @@
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { create } from "zustand";
+import { createJSONStorage, persist } from "zustand/middleware";
 
-export const MAX_THREAD_TILES = 4;
+import { createMemoryStorage, resolveStorage } from "./lib/storage";
+import { defaultLayout, layoutThreads, parseTileLayout, type TileLayout } from "./threadTileLayout";
+export { MAX_THREAD_TILES } from "./threadTileLayout";
 
 interface ThreadTileState {
   readonly threads: readonly ScopedThreadRef[];
-  readonly setThreads: (threads: readonly ScopedThreadRef[]) => void;
+  readonly layout: TileLayout | null;
+  readonly activeKey: string | null;
+  readonly setThreads: (
+    threads: readonly ScopedThreadRef[],
+    active?: ScopedThreadRef | null,
+  ) => void;
+  readonly setLayout: (layout: TileLayout | null, active: ScopedThreadRef | null) => void;
+  readonly activate: (ref: ScopedThreadRef | null) => void;
 }
 
-export const useThreadTileStore = create<ThreadTileState>((set) => ({
-  threads: [],
-  setThreads: (threads) => {
-    const unique = new Map(threads.map((ref) => [scopedThreadKey(ref), ref]));
-    set({ threads: unique.size < 2 ? [] : [...unique.values()].slice(0, MAX_THREAD_TILES) });
-  },
-}));
+function tileState(layout: TileLayout | null, key: string | null) {
+  if (!layout || "ref" in layout) return { layout: null, threads: [], activeKey: null };
+  const threads = layoutThreads(layout);
+  return {
+    layout,
+    threads,
+    activeKey: threads.some((ref) => scopedThreadKey(ref) === key) ? key : null,
+  };
+}
+
+export const useThreadTileStore = create<ThreadTileState>()(
+  persist(
+    (set, get) => ({
+      threads: [],
+      layout: null,
+      activeKey: null,
+      setThreads: (threads, active) =>
+        get().setLayout(defaultLayout(threads), active ?? threads[0] ?? null),
+      setLayout: (layout, active) => set(tileState(layout, active && scopedThreadKey(active))),
+      activate: (ref) => {
+        const state = get();
+        const key = ref && scopedThreadKey(ref);
+        const activeKey = state.threads.some((entry) => scopedThreadKey(entry) === key)
+          ? key
+          : null;
+        if (state.activeKey !== activeKey) set({ activeKey });
+      },
+    }),
+    {
+      name: "t3code:thread-tiles:v1",
+      storage: createJSONStorage(() => {
+        try {
+          return resolveStorage(typeof window !== "undefined" ? window.localStorage : undefined);
+        } catch {
+          return createMemoryStorage();
+        }
+      }),
+      partialize: ({ layout, activeKey }) => ({ layout, activeKey }),
+      merge: (saved, current) => {
+        const data = saved as Partial<ThreadTileState> | null;
+        return { ...current, ...tileState(parseTileLayout(data?.layout), data?.activeKey ?? null) };
+      },
+    },
+  ),
+);
+
+export function tileStartupPath(href: string, draftFor: (ref: ScopedThreadRef) => string | null) {
+  if (href !== "/") return null;
+  const { activeKey, threads } = useThreadTileStore.getState();
+  const ref = threads.find((thread) => scopedThreadKey(thread) === activeKey);
+  if (!ref) return null;
+  const draft = draftFor(ref);
+  return draft
+    ? "/draft/" + encodeURIComponent(draft)
+    : "/" + encodeURIComponent(ref.environmentId) + "/" + encodeURIComponent(ref.threadId);
+}

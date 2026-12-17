@@ -18,7 +18,7 @@ import { scopeThreadRef } from "@t3tools/client-runtime/environment";
 import { sideThreadComposer, sideThreadKindOf } from "@t3tools/client-runtime/side-thread";
 import { readThreadShell } from "../../state/entities";
 import { scopedThreadKey } from "@t3tools/client-runtime/environment";
-import { useEffect } from "react";
+import { use, useEffect } from "react";
 import {
   isAtomCommandInterrupted,
   squashAtomCommandFailure,
@@ -52,6 +52,7 @@ import type { threadPullRequestPanelTarget } from "../pullRequest/pullRequestDet
 import { readLoadedDeviceState } from "../../state/device";
 import { stackedThreadToast, toastManager } from "../ui/toast";
 import { openDeviceSetupDialog } from "./ChatOverlayHosts";
+import { BackgroundThreadContext } from "./backgroundThread";
 import { previewEnvironment } from "../../state/preview";
 import { useAtomCommand } from "../../state/use-atom-command";
 import type { ChatShortcutCommands } from "./useChatShortcuts";
@@ -125,6 +126,7 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
 
   // The window that shows this chat, whose panel and focus these actions move.
   const view = useOwnerWindow();
+  const backgroundThread = use(BackgroundThreadContext);
   const openPreview = useAtomCommand(previewEnvironment.open, { reportFailure: false });
   const onToggleDiff = () => {
     if (!activeThreadRef) return false;
@@ -361,12 +363,12 @@ export function useRightPanelActions(input: RightPanelActionsInput) {
   // oxlint-disable-next-line t3code/no-unreasoned-state-sync -- subscribes to the preview action bus to toggle the preview panel
   useEffect(
     () =>
-      embedded
+      embedded || backgroundThread
         ? undefined
         : subscribePreviewAction((action) => {
             if (action === "toggle-panel") togglePreviewPanelStable();
           }, view),
-    [embedded, togglePreviewPanelStable, view],
+    [backgroundThread, embedded, togglePreviewPanelStable, view],
   );
 
   const shortcuts = {

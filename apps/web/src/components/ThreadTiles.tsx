@@ -1,214 +1,394 @@
-import { scopedThreadKey } from "@t3tools/client-runtime/environment";
+import {
+  scopedThreadKey,
+  scopeProjectRef,
+  scopeThreadRef,
+} from "@t3tools/client-runtime/environment";
 import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { ArrowUpLeftIcon, Maximize2Icon, XIcon } from "lucide-react";
-import { useState, type ReactNode } from "react";
+import { Maximize2Icon, XIcon } from "lucide-react";
+import { useRef, useState, type ComponentType, type CSSProperties } from "react";
 
+import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
+import {
+  ComposerHandleContext,
+  useComposerHandleContext,
+  type ComposerHandleRef,
+} from "../composerHandleContext";
 import { useMediaQuery } from "../hooks/useMediaQuery";
-import { useResizeDrag } from "../hooks/useResizeDrag";
+import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { cn } from "../lib/utils";
-import { selectActiveRightPanelSurface, useRightPanelStore } from "../rightPanelStore";
-import { useHiddenThreadKeys, useQuietThreadShell } from "../state/entities";
-import { buildThreadRouteParams } from "../threadRoutes";
+import { readThreadShell, useHiddenThreadKeys, useQuietThreadShell } from "../state/entities";
+import { buildThreadRouteParams, type ThreadRouteTarget } from "../threadRoutes";
+import {
+  MAX_THREAD_TILES,
+  MAX_TILE_SPLIT,
+  MIN_TILE_SPLIT,
+  layoutThreads,
+  removeTile,
+  resizeTile,
+  splitTile,
+  tileGeometry,
+  type TileLayout,
+  type TileRect,
+} from "../threadTileLayout";
 import { useThreadTileStore } from "../threadTileStore";
-import { EmbeddedThreadPane } from "./EmbeddedThreadPane";
+import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { SplitThreadControls } from "./SplitThreadControls";
+import { ThreadTileContext } from "./threadTileContext";
 import { Button } from "./ui/button";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
-function TileAction(props: { label: string; onClick: () => void; children: ReactNode }) {
-  return (
-    <SharedTooltipTrigger
-      label={props.label}
-      side="bottom"
-      render={
-        <Button
-          size="icon-xs"
-          variant="ghost-muted"
-          aria-label={props.label}
-          onClick={props.onClick}
-        >
-          {props.children}
-        </Button>
-      }
-    />
-  );
+type PaneView = ComponentType<{ target: ThreadRouteTarget; background: boolean }>;
+type Divider = ReturnType<typeof tileGeometry>["dividers"][number];
+
+export function useActivateThread() {
+  const navigate = useNavigate();
+  return (ref: ScopedThreadRef) => {
+    useThreadTileStore.getState().activate(ref);
+    const draftId = useComposerDraftStore.getState().getDraftIdByRef(ref);
+    void (draftId
+      ? navigate({ to: "/draft/$draftId", params: { draftId }, replace: true })
+      : navigate({
+          to: "/$environmentId/$threadId",
+          params: buildThreadRouteParams(ref),
+          replace: true,
+        }));
+  };
 }
 
-function ThreadTile({
-  threadRef,
-  first,
-  showExit,
+function TileControls({
+  source,
+  active,
+  layout,
+  threads,
 }: {
-  threadRef: ScopedThreadRef;
-  first: boolean;
-  showExit: boolean;
+  source: ScopedThreadRef;
+  active: ScopedThreadRef;
+  layout: TileLayout | null;
+  threads: readonly ScopedThreadRef[];
 }) {
   const gt = useGT();
-  const navigate = useNavigate();
-  const shell = useQuietThreadShell(threadRef);
-  const title = shell?.title ?? gt`Thread unavailable`;
+  const activate = useActivateThread();
+  const newThread = useNewThreadHandler();
+  const split = (direction: "right" | "below", target: ScopedThreadRef | null) => {
+    const add = (ref: ScopedThreadRef) => {
+      const next = splitTile(layout ?? { ref: source }, source, direction, ref);
+      useThreadTileStore.getState().setLayout(next, ref);
+    };
+    if (target) {
+      add(target);
+      activate(target);
+      return;
+    }
+    const projectId =
+      readThreadShell(source)?.projectId ??
+      useComposerDraftStore.getState().getDraftSessionByRef(source)?.projectId;
+    if (projectId) {
+      void newThread(scopeProjectRef(source.environmentId, projectId), {
+        onSplit: (id) => add(scopeThreadRef(source.environmentId, id)),
+      });
+    }
+  };
   const close = () => {
-    const { threads, setThreads } = useThreadTileStore.getState();
-    setThreads(threads.filter((ref) => scopedThreadKey(ref) !== scopedThreadKey(threadRef)));
+    if (!layout) return;
+    const next = removeTile(layout, source);
+    const closingActive = scopedThreadKey(active) === scopedThreadKey(source);
+    const focus = closingActive ? layoutThreads(next)[0] : active;
+    useThreadTileStore.getState().setLayout(next, focus ?? null);
+    if (closingActive && focus) activate(focus);
+  };
+  const maximize = () => {
+    useThreadTileStore.getState().setThreads([]);
+    if (scopedThreadKey(active) !== scopedThreadKey(source)) activate(source);
   };
   return (
-    <section
-      className="group/tile flex min-h-0 min-w-0 flex-col overflow-hidden bg-background [contain:layout]"
-      aria-label={title}
+    <div
+      data-tile-actions
+      className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
     >
-      <header
-        className={cn(
-          "flex shrink-0 items-center gap-2 border-b border-border/60 bg-muted/20 px-3 group-focus-within/tile:border-primary/50 group-focus-within/tile:bg-primary/5",
-          first
-            ? "drag-region h-(--workspace-topbar-height) wco:pr-(--workspace-native-controls-inset)"
-            : "h-9",
-        )}
-      >
-        <SharedTooltipTrigger
-          label={title}
-          side="bottom"
-          render={<h2 className="min-w-0 flex-1 truncate text-sm font-medium" dir="auto" />}
-        >
-          {title}
-        </SharedTooltipTrigger>
-        <div className="flex items-center gap-0.5 [-webkit-app-region:no-drag]">
-          {showExit ? (
-            <TileAction
-              label={gt`Exit tiled view`}
-              onClick={() => useThreadTileStore.getState().setThreads([])}
-            >
-              <Maximize2Icon />
-            </TileAction>
-          ) : null}
-          <TileAction
-            label={gt`Open in main view`}
-            onClick={() =>
-              void navigate({
-                to: "/$environmentId/$threadId",
-                params: buildThreadRouteParams(threadRef),
-              })
+      {threads.length < MAX_THREAD_TILES ? (
+        <SplitThreadControls source={source} excluded={threads} onSplit={split} />
+      ) : null}
+      {layout ? (
+        <>
+          <SharedTooltipTrigger
+            label={gt`Exit tiled view`}
+            side="bottom"
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`Exit tiled view`}
+                onClick={maximize}
+              >
+                <Maximize2Icon />
+              </Button>
             }
-          >
-            <ArrowUpLeftIcon />
-          </TileAction>
-          <TileAction label={gt`Close tile`} onClick={close}>
-            <XIcon />
-          </TileAction>
-        </div>
-      </header>
-      <EmbeddedThreadPane threadRef={threadRef} />
-    </section>
+          />
+          <SharedTooltipTrigger
+            label={gt`Close tile`}
+            side="bottom"
+            render={
+              <Button
+                size="icon-xs"
+                variant="ghost-muted"
+                aria-label={gt`Close tile`}
+                onClick={close}
+              >
+                <XIcon />
+              </Button>
+            }
+          />
+        </>
+      ) : null}
+    </div>
   );
 }
 
-function TileDivider({ split, onChange }: { split: number; onChange: (value: number) => void }) {
+function rectStyle(rect: TileRect): CSSProperties {
+  return {
+    left: rect.left + "%",
+    top: rect.top + "%",
+    width: rect.width + "%",
+    height: rect.height + "%",
+  };
+}
+
+function TileDivider({
+  divider,
+  resize,
+}: {
+  divider: Divider;
+  resize: (value: number, commit: boolean) => void;
+}) {
   const gt = useGT();
-  const resize = useResizeDrag<HTMLDivElement>((event) => {
-    const width = event.currentTarget.parentElement?.clientWidth;
-    if (!width) return null;
-    return {
-      edge: "right",
-      width: (width * split) / 100,
-      bounds: { min: width * 0.3, max: width * 0.7 },
-      resize(next) {
-        onChange((next / width) * 100);
-        return next;
-      },
-      finish() {},
-    };
-  });
+  const vertical = divider.direction === "right";
+  const { rect, split } = divider;
+  const position = vertical
+    ? { left: rect.left + (rect.width * split) / 100, top: rect.top, width: 0, height: rect.height }
+    : {
+        left: rect.left,
+        top: rect.top + (rect.height * split) / 100,
+        width: rect.width,
+        height: 0,
+      };
+  const reduceKey = vertical ? "ArrowLeft" : "ArrowUp";
+  const increaseKey = vertical ? "ArrowRight" : "ArrowDown";
+  return (
+    <div className="absolute" style={{ ...rectStyle(position), zIndex: 24 - divider.path.length }}>
+      <div
+        role="separator"
+        tabIndex={0}
+        aria-label={gt`Resize tiles`}
+        aria-orientation={vertical ? "vertical" : "horizontal"}
+        aria-valuenow={Math.round(split)}
+        aria-valuemin={MIN_TILE_SPLIT}
+        aria-valuemax={MAX_TILE_SPLIT}
+        className={cn(
+          "absolute touch-none before:absolute before:bg-border hover:before:bg-primary focus-visible:before:bg-primary active:before:bg-primary [-webkit-app-region:no-drag]",
+          vertical
+            ? "h-full w-2 -translate-x-1/2 cursor-col-resize before:inset-y-0 before:left-1/2 before:w-px"
+            : "h-2 w-full -translate-y-1/2 cursor-row-resize before:inset-x-0 before:top-1/2 before:h-px",
+        )}
+        onPointerDown={(event) => {
+          if (event.button !== 0) return;
+          event.preventDefault();
+          event.currentTarget.focus({ preventScroll: true });
+          event.currentTarget.setPointerCapture(event.pointerId);
+        }}
+        onPointerMove={(event) => {
+          if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
+          const box = event.currentTarget.closest("[data-tile-layout]")?.getBoundingClientRect();
+          if (!box) return;
+          const percent = vertical
+            ? (event.clientX - box.left) / box.width
+            : (event.clientY - box.top) / box.height;
+          resize(
+            ((percent * 100 - (vertical ? rect.left : rect.top)) /
+              (vertical ? rect.width : rect.height)) *
+              100,
+            false,
+          );
+        }}
+        onLostPointerCapture={() => resize(split, true)}
+        onDoubleClick={() => resize(50, true)}
+        onKeyDown={(event) => {
+          if (event.key !== reduceKey && event.key !== increaseKey) return;
+          event.preventDefault();
+          resize(split + (event.key === reduceKey ? -5 : 5), true);
+        }}
+      />
+    </div>
+  );
+}
+
+function WorkspacePane({
+  source,
+  active,
+  current,
+  target,
+  rect,
+  layout,
+  threads,
+  background,
+  desktop,
+  View,
+}: {
+  source: ScopedThreadRef | null;
+  active: ScopedThreadRef | null;
+  current: boolean;
+  target: ThreadRouteTarget;
+  rect: TileRect | null;
+  layout: TileLayout | null;
+  threads: readonly ScopedThreadRef[];
+  background: boolean;
+  desktop: boolean;
+  View: PaneView;
+}) {
+  const activate = useActivateThread();
+  const inherited = useComposerHandleContext();
+  const local = useRef<ComposerHandleRef["current"]>(null);
+  const shell = useQuietThreadShell(layout ? source : null);
+  const gt = useGT();
+  const draftId = useComposerDraftStore((s) =>
+    source && !current ? s.getDraftIdByRef(source) : null,
+  );
+  const select = (event: React.SyntheticEvent) => {
+    if (
+      !source ||
+      current ||
+      background ||
+      !(event.target instanceof Element) ||
+      event.target.closest("[data-tile-actions]")
+    )
+      return;
+    activate(source);
+  };
+  const controls =
+    desktop && source && active ? (
+      <TileControls source={source} active={active} layout={layout} threads={threads} />
+    ) : null;
+  const shown: ThreadRouteTarget =
+    current || !source
+      ? target
+      : draftId
+        ? { kind: "draft", draftId }
+        : { kind: "server", threadRef: source };
   return (
     <div
-      ref={resize.ref}
-      role="separator"
-      tabIndex={0}
-      aria-label={gt`Resize tiles`}
-      aria-orientation="vertical"
-      aria-valuenow={Math.round(split)}
-      aria-valuemin={30}
-      aria-valuemax={70}
-      className="absolute inset-y-0 z-20 w-2 -translate-x-1/2 touch-none cursor-col-resize hover:bg-primary/20 focus-visible:bg-primary/30 active:bg-primary/30 [-webkit-app-region:no-drag]"
-      style={{ left: split + "%" }}
-      onPointerDown={(event) => {
-        if (event.button === 0) event.currentTarget.focus({ preventScroll: true });
-        resize.onPointerDown(event);
-      }}
-      onPointerMove={resize.onPointerMove}
-      onPointerUp={resize.onPointerUp}
-      onPointerCancel={resize.onPointerCancel}
-      onLostPointerCapture={resize.onLostPointerCapture}
-      onDoubleClick={() => onChange(50)}
-      onKeyDown={(event) => {
-        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
-        event.preventDefault();
-        onChange(Math.max(30, Math.min(70, split + (event.key === "ArrowLeft" ? -5 : 5))));
-      }}
-    />
+      className={cn(
+        layout
+          ? "@container/thread-tile absolute flex min-h-0 min-w-0 flex-col overflow-hidden bg-background [contain:layout]"
+          : "contents",
+        layout &&
+          current &&
+          "after:pointer-events-none after:absolute after:inset-x-0 after:top-0 after:z-50 after:h-0.5 after:bg-primary/60",
+      )}
+      data-thread-tile={layout && source ? scopedThreadKey(source) : undefined}
+      role={layout ? "region" : undefined}
+      aria-label={layout ? (shell?.title ?? gt`New thread`) : undefined}
+      style={rect ? rectStyle(rect) : undefined}
+      onPointerDownCapture={select}
+      onFocusCapture={select}
+    >
+      <ThreadTileContext value={{ tiled: layout !== null, threads, controls }}>
+        <BackgroundThreadContext value={background || !current}>
+          <ComposerHandleContext value={current ? inherited : local}>
+            <View target={shown} background={background || !current} />
+          </ComposerHandleContext>
+        </BackgroundThreadContext>
+      </ThreadTileContext>
+    </div>
   );
 }
 
 export function ThreadTiles({
-  primary,
-  children,
+  target,
+  background,
+  View,
 }: {
-  primary: ScopedThreadRef | null;
-  children: ReactNode;
+  target: ThreadRouteTarget;
+  background: boolean;
+  View: PaneView;
 }) {
   const desktop = useMediaQuery("md");
-  const threads = useThreadTileStore((state) => state.threads);
-  const hidden = useHiddenThreadKeys();
-  const [split, setSplit] = useState(50);
-  const primaryKey = primary && scopedThreadKey(primary);
-  const panel = useRightPanelStore((state) =>
-    threads.length ? selectActiveRightPanelSurface(state.byThreadKey, primary) : null,
+  const draftId: DraftId | null = target.kind === "draft" ? target.draftId : null;
+  const draft = useComposerDraftStore((s) => (draftId ? s.getDraftSession(draftId) : null));
+  const redirect = useComposerDraftStore((s) =>
+    draftId ? s.getPromotedDraftRedirect(draftId) : null,
   );
-  const others =
-    desktop && threads.some((ref) => scopedThreadKey(ref) === primaryKey)
-      ? threads.filter(
-          (ref) =>
-            scopedThreadKey(ref) !== primaryKey &&
-            !hidden.has(threadKey(ref)) &&
-            !(
-              panel?.kind === "thread" &&
-              ref.environmentId === primary?.environmentId &&
-              ref.threadId === panel.threadId
-            ),
+  const primary =
+    target.kind === "server"
+      ? target.threadRef
+      : draft
+        ? scopeThreadRef(draft.environmentId, draft.threadId)
+        : redirect;
+  const primaryKey = primary && scopedThreadKey(primary);
+  const hidden = useHiddenThreadKeys();
+  const saved = useThreadTileStore((state) => state.layout);
+  const [drag, setDrag] = useState<{ base: TileLayout; next: TileLayout } | null>(null);
+  const visible =
+    saved &&
+    desktop &&
+    primary &&
+    !hidden.has(threadKey(primary)) &&
+    layoutThreads(saved).some((ref) => scopedThreadKey(ref) === primaryKey)
+      ? layoutThreads(saved).reduce<TileLayout | null>(
+          (tree, ref) => (tree && hidden.has(threadKey(ref)) ? removeTile(tree, ref) : tree),
+          saved,
         )
-      : [];
-  const tiled = others.length > 0;
-  return (
-    <div
-      className={cn(
-        tiled ? "relative grid min-h-0 flex-1 gap-px bg-border" : "contents",
-        tiled && (others.length === 1 ? "grid-rows-1" : "grid-rows-2"),
-      )}
-      style={
-        tiled
-          ? { gridTemplateColumns: `minmax(0, ${split}fr) minmax(0, ${100 - split}fr)` }
-          : undefined
+      : null;
+  const layout = visible && "direction" in visible ? visible : null;
+  const threads = layoutThreads(layout);
+  const geometry = layout ? tileGeometry(drag && drag.base === saved ? drag.next : layout) : null;
+  const panes = geometry?.panes ?? [{ ref: primary, rect: null }];
+  // Repeated splits must leave the titlebar controls and composer reachable.
+  const canvas = geometry
+    ? {
+        minWidth: Math.max(...geometry.panes.map(({ rect }) => (320 * 100) / rect.width)),
+        minHeight: Math.max(...geometry.panes.map(({ rect }) => (280 * 100) / rect.height)),
       }
-    >
+    : undefined;
+  return (
+    <div className={layout ? "flex min-h-0 flex-1 overflow-auto" : "contents"}>
       <div
-        className={cn(
-          tiled
-            ? "flex min-h-0 min-w-0 flex-col overflow-hidden bg-background [contain:layout]"
-            : "contents",
-          others.length === 2 && "row-span-2",
-        )}
+        style={canvas}
+        data-tile-layout={layout ? "" : undefined}
+        className={layout ? "relative min-h-0 flex-1 overflow-hidden" : "contents"}
       >
-        {children}
+        {panes.map(({ ref, rect }, index) => (
+          <WorkspacePane
+            key={index && ref ? scopedThreadKey(ref) : "main"}
+            source={ref}
+            active={primary}
+            current={!ref || scopedThreadKey(ref) === primaryKey}
+            layout={layout}
+            threads={threads}
+            rect={rect}
+            target={target}
+            background={background}
+            desktop={desktop}
+            View={View}
+          />
+        ))}
+        {layout &&
+          saved &&
+          geometry?.dividers.map((divider) => (
+            <TileDivider
+              key={divider.path}
+              divider={divider}
+              resize={(value, commit) => {
+                const next = resizeTile(layout, divider.path, value);
+                if (commit) {
+                  setDrag(null);
+                  useThreadTileStore.getState().setLayout(next, primary);
+                } else setDrag({ base: saved, next });
+              }}
+            />
+          ))}
       </div>
-      {others.map((ref, index) => (
-        <ThreadTile
-          key={scopedThreadKey(ref)}
-          threadRef={ref}
-          first={index === 0}
-          showExit={index === 0 && others.length > 1}
-        />
-      ))}
-      {tiled ? <TileDivider split={split} onChange={setSplit} /> : null}
     </div>
   );
 }

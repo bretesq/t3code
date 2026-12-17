@@ -2799,7 +2799,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
 
   const tileThreads = (refs: readonly ScopedThreadRef[]) => {
     if (!canTileThreads(refs)) return;
-    useThreadTileStore.getState().setThreads(refs);
+    useThreadTileStore.getState().setThreads(refs, routeThreadRef);
     if (
       routeTarget?.kind === "server" &&
       refs.some((ref) => scopedThreadKey(ref) === routeThreadKey)

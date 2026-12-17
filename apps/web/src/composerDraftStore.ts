@@ -618,6 +618,7 @@ interface ComposerDraftStoreState {
     projectRef: ScopedProjectRef,
     draftId: DraftId,
     options?: {
+      independent?: boolean;
       threadId?: ThreadId;
       branch?: string | null;
       worktreePath?: string | null;
@@ -1608,6 +1609,7 @@ function logicalProjectDraftKey(logicalProjectKey: string): string {
 }
 
 const GROUP_DRAFT_KEY_SEPARATOR = "\ngroup:";
+const INDEPENDENT_DRAFT_KEY_PREFIX = "\ndraft:";
 
 /**
  * The key a project's draft is mapped under. A group draft has its own key, so a logical project
@@ -2135,8 +2137,12 @@ function normalizePersistedDraftThreads(
       const parsedThreadRef = parseScopedThreadKey(threadKeyOrId);
       const threadKey = normalizeLegacyComposerStorageKey(threadKeyOrId);
       logicalProjectDraftThreadKeyByLogicalProjectKey[logicalProjectKey] = threadKey;
-      // A group draft's key is not its logical project key, so it repairs no draft.
-      if (logicalProjectKey.includes(GROUP_DRAFT_KEY_SEPARATOR)) continue;
+      // Only an ordinary draft's mapping key identifies its logical project.
+      if (
+        logicalProjectKey.includes(GROUP_DRAFT_KEY_SEPARATOR) ||
+        logicalProjectKey.startsWith(INDEPENDENT_DRAFT_KEY_PREFIX)
+      )
+        continue;
       const existingDraftThread = draftThreadsByThreadKey[threadKey];
       if (parsedThreadRef) {
         environmentIdByThreadId.set(parsedThreadRef.threadId, parsedThreadRef.environmentId);
@@ -3037,10 +3043,13 @@ const composerDraftStore = create<ComposerDraftStoreState>()(
               existingThread,
               options,
             );
-            const mappingKey = draftMappingKey(
-              normalizedLogicalProjectKey,
-              nextDraftThread.group?.id,
-            );
+            // Split panes can each own a still-empty draft in the same project.
+            const independentKey = INDEPENDENT_DRAFT_KEY_PREFIX + draftId;
+            const mappingKey =
+              options?.independent ||
+              state.logicalProjectDraftThreadKeyByLogicalProjectKey[independentKey] === draftId
+                ? independentKey
+                : draftMappingKey(normalizedLogicalProjectKey, nextDraftThread.group?.id);
             const previousThreadKeyForLogicalProject =
               state.logicalProjectDraftThreadKeyByLogicalProjectKey[mappingKey];
             const hasSameLogicalMapping = previousThreadKeyForLogicalProject === draftId;

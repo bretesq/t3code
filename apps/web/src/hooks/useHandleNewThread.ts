@@ -112,6 +112,8 @@ export function createNewThreadHandler(router: AnyRouter) {
       envMode?: DraftThreadEnvMode;
       startFromOrigin?: boolean;
       replace?: boolean;
+      /** Keep the project's other drafts open, even when the active one is empty. */
+      onSplit?: (threadId: ThreadId) => void;
       /** Composer text for the draft, set before it shows. A draft with user text keeps it. */
       prompt?: string;
       /**
@@ -274,7 +276,9 @@ export function createNewThreadHandler(router: AnyRouter) {
     const hasEnvModeOption = options?.envMode !== undefined;
     const hasStartFromOriginOption = options?.startFromOrigin !== undefined;
     const group = options?.group;
-    const storedDraftThread = getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
+    const storedDraftThread = options?.onSplit
+      ? null
+      : getDraftSessionByLogicalProjectKey(logicalProjectKey, group?.id);
     const storedDraftThreadRef = storedDraftThread
       ? scopeThreadRef(storedDraftThread.environmentId, storedDraftThread.threadId)
       : null;
@@ -378,6 +382,7 @@ export function createNewThreadHandler(router: AnyRouter) {
     }
 
     if (
+      !options?.onSplit &&
       latestActiveDraftThread &&
       currentRouteTarget?.kind === "draft" &&
       latestActiveDraftThread.logicalProjectKey === logicalProjectKey &&
@@ -415,6 +420,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       const defaultEnvMode = options?.envMode === undefined ? resolveDefaultEnvMode() : null;
       const initialEnvMode = options?.envMode ?? defaultEnvMode?.envMode ?? "local";
       setLogicalProjectDraftThreadId(logicalProjectKey, projectRef, draftId, {
+        ...(options?.onSplit ? { independent: true } : {}),
         threadId,
         createdAt,
         branch: options?.branch ?? null,
@@ -435,6 +441,7 @@ export function createNewThreadHandler(router: AnyRouter) {
       }
       seedPrompt(draftId);
       defaultEnvMode?.applyProjectFile(draftId);
+      options?.onSplit?.(threadId);
       await router.navigate({
         to: "/draft/$draftId",
         params: { draftId },

@@ -6,12 +6,15 @@ import type { ScopedThreadRef } from "@t3tools/contracts";
 import * as Option from "effect/Option";
 import { Link, Navigate, useNavigate, useRouterState } from "@tanstack/react-router";
 import { T, useMessages } from "gt-react";
-import { useEffect, useState } from "react";
+import { use, useEffect, useState } from "react";
 
 import ChatView from "./ChatView";
-import { ThreadTiles } from "./ThreadTiles";
+import { ThreadTiles, useActivateThread } from "./ThreadTiles";
+import { ThreadTileContext } from "./threadTileContext";
+import { useThreadTileStore } from "../threadTileStore";
+import { layoutThreads, removeTile } from "../threadTileLayout";
 import { PoppedOutThreadState } from "./ThreadPopoutHost";
-import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
+import { HiddenThreadContext } from "./chat/backgroundThread";
 import { Button } from "./ui/button";
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyTitle } from "./ui/empty";
 import { SidebarInset } from "./ui/sidebar";
@@ -85,7 +88,28 @@ export function ThreadRouteView({
   target: ThreadRouteTarget;
   background?: boolean;
 }) {
+  return (
+    <SidebarInset
+      className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
+      inert={background}
+    >
+      <HiddenThreadContext value={background}>
+        <ThreadTiles target={target} background={background} View={ThreadRoutePane} />
+      </HiddenThreadContext>
+    </SidebarInset>
+  );
+}
+
+function ThreadRoutePane({
+  target,
+  background,
+}: {
+  target: ThreadRouteTarget;
+  background: boolean;
+}) {
   const navigate = useNavigate();
+  const tile = use(ThreadTileContext);
+  const activate = useActivateThread();
   // Matches still name the thread being left while a navigation away from it loads.
   const navigating = useRouterState({ select: (state) => state.isLoading });
   const draftId = target.kind === "draft" ? target.draftId : null;
@@ -183,12 +207,37 @@ export function ThreadRouteView({
     if (renderState === "missing") {
       const { clearPendingFileDropsForThread } = useSidebarPendingFileDropStore.getState();
       clearPendingFileDropsForThread(target.threadRef);
+      // A missing secondary tile must never redirect the active thread.
+      const { layout, setLayout, activeKey } = useThreadTileStore.getState();
+      if (layout) {
+        const remaining = removeTile(layout, target.threadRef);
+        if (remaining !== layout) {
+          const refs = layoutThreads(remaining);
+          const next =
+            refs.find((ref) => scopedThreadKey(ref) === activeKey) ??
+            refs.find((ref) => !hiddenKeys.has(threadKey(ref)));
+          setLayout(remaining, next ?? null);
+          if (next && !background && !navigating) {
+            activate(next);
+            return;
+          }
+        }
+      }
       // A navigation under way, such as archive opening the project's draft, is not replaced.
       if (!background && !navigating) {
         void navigate({ to: "/", replace: true });
       }
     }
-  }, [background, bootstrapComplete, navigate, navigating, renderState, target]);
+  }, [
+    activate,
+    background,
+    bootstrapComplete,
+    hiddenKeys,
+    navigate,
+    navigating,
+    renderState,
+    target,
+  ]);
 
   let view: React.ReactNode = null;
   let redirect: React.ReactNode = null;
@@ -267,19 +316,16 @@ export function ThreadRouteView({
   }
 
   return (
-    <SidebarInset
-      className="h-svh min-h-0 overflow-hidden overscroll-y-none md:h-dvh"
-      inert={background}
-    >
-      <BackgroundThreadContext value={background}>
-        <HiddenThreadContext value={background}>
-          <ThreadTiles primary={poppedOut || hiddenByTagFilter || !view ? null : serverThreadRef}>
-            {view}
-          </ThreadTiles>
-        </HiddenThreadContext>
-      </BackgroundThreadContext>
+    <>
+      {tile?.tiled &&
+      (view === null || poppedOut || renderState === "unreachable" || loadFailure) ? (
+        <div className="flex h-(--workspace-topbar-height) shrink-0 items-center justify-end px-3">
+          {tile.controls}
+        </div>
+      ) : null}
+      {view}
       {background ? null : redirect}
-    </SidebarInset>
+    </>
   );
 }
 

@@ -56,14 +56,21 @@ function ResizablePreviewPanelShell(props: PreviewPanelShellProps) {
 }
 
 // Prefers the element focus entered the panel from, falling back to the panel toggle.
-function returnFocus(host: HTMLElement, origin: HTMLElement | null) {
+function returnFocus(host: HTMLElement, origin: HTMLElement | null, tile: Element | null) {
   const { ownerDocument } = host;
   // focus() is a no-op on a disabled origin, so activeElement says whether it took.
-  if (origin?.isConnected && !host.contains(origin) && canReturnFocusTo(origin)) {
+  if (
+    origin?.isConnected &&
+    (!tile || tile.contains(origin)) &&
+    !host.contains(origin) &&
+    canReturnFocusTo(origin)
+  ) {
     origin.focus({ preventScroll: true });
     if (ownerDocument.activeElement === origin) return true;
   }
-  const toggle = ownerDocument.querySelector<HTMLButtonElement>("[data-right-panel-toggle]");
+  const toggle = (tile ?? ownerDocument).querySelector<HTMLButtonElement>(
+    "[data-right-panel-toggle]",
+  );
   toggle?.focus();
   return toggle !== null && ownerDocument.activeElement === toggle;
 }
@@ -137,6 +144,7 @@ function PreviewPanelShellFrame(
   useLayoutEffect(() => {
     const host = hostRef.current;
     if (!host || !restoreFocusOnUnmount) return;
+    const tile = host.closest("[data-thread-tile]");
     return () => {
       const heldFocus = holdsPanelFocus(host, pressedToggle.current);
       if (!heldFocus && !returnedFocus.current) return;
@@ -149,6 +157,7 @@ function PreviewPanelShellFrame(
           returnFocus(
             host,
             typeof restoreFocusOnUnmount === "function" ? restoreFocusOnUnmount(origin) : origin,
+            tile,
           );
         }
       });
@@ -162,7 +171,11 @@ function PreviewPanelShellFrame(
     if (!collapsed) returnedFocus.current = false;
     // Move focus before making its current owner inert, while the toggle is reachable.
     if (collapsed && holdsPanelFocus(host, pressedToggle.current)) {
-      returnedFocus.current = returnFocus(host, focusOrigin.current);
+      returnedFocus.current = returnFocus(
+        host,
+        focusOrigin.current,
+        host.closest("[data-thread-tile]"),
+      );
     }
     // An origin and a press belong to one open; the next one records its own.
     if (collapsed) {
@@ -195,6 +208,10 @@ function PreviewPanelShellFrame(
               "flex-1"
             : "shrink-0 border-l border-border"
           : "w-full",
+        // Below two 360px columns, keep the tile header and its controls reachable.
+        isInline &&
+          !maximized &&
+          "@max-[720px]/thread-tile:absolute @max-[720px]/thread-tile:right-0 @max-[720px]/thread-tile:top-(--workspace-topbar-height) @max-[720px]/thread-tile:z-40 @max-[720px]/thread-tile:h-[calc(100%-var(--workspace-topbar-height))] @max-[720px]/thread-tile:border-l-0 @max-[720px]/thread-tile:border-t @max-[720px]/thread-tile:[--resizable-width:100cqw]! @max-[720px]/thread-tile:[&>[role=separator]]:hidden",
         collapsible &&
           "[[data-panel-animations=true]_&]:transition-[width] [[data-panel-animations=true]_&]:duration-(--panel-animation-duration) [[data-panel-animations=true]_&]:ease-out",
         collapsible && open && "[[data-panel-animations=true]_&]:starting:w-0!",

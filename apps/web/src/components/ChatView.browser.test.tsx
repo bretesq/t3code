@@ -461,9 +461,8 @@ it("sending from a tile targets only its thread and keeps the main draft intact"
   await userEvent.click(editor);
   await insertText("Unsent in main");
   const mainRef = scopeThreadRef(ENVIRONMENT_ID, main.id);
-  await act(() =>
-    useThreadTileStore.getState().setThreads([mainRef, scopeThreadRef(ENVIRONMENT_ID, second.id)]),
-  );
+  await userEvent.click(page.getByRole("button", { name: "Split right", exact: true }));
+  await userEvent.click(page.getByRole("option", { name: second.title, exact: false }));
   const tile = page.getByRole("region", { name: second.title });
   await userEvent.click(tile.getByTestId("composer-editor"));
   await insertText("Send from second");

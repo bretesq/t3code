@@ -752,6 +752,25 @@ describe("composerDraftStore project draft thread mapping", () => {
     }
   });
 
+  it("restores a blank split draft independently of another draft in the same project", () => {
+    const store = useComposerDraftStore.getState();
+    const logicalKey = scopedProjectKey(projectRef);
+    store.setProjectDraftThreadId(projectRef, draftId, { threadId });
+    store.setLogicalProjectDraftThreadId(logicalKey, projectRef, otherDraftId, {
+      independent: true,
+      threadId: otherThreadId,
+    });
+    const hydrated = useComposerDraftStore.persist.getOptions().merge!(
+      JSON.parse(
+        JSON.stringify(partializeComposerDraftStoreState(useComposerDraftStore.getState())),
+      ),
+      useComposerDraftStore.getInitialState(),
+    );
+    expect(hydrated.draftThreadsByThreadKey[draftId]?.threadId).toBe(threadId);
+    expect(hydrated.draftThreadsByThreadKey[otherDraftId]?.threadId).toBe(otherThreadId);
+    expect(hydrated.logicalProjectDraftThreadKeyByLogicalProjectKey[logicalKey]).toBe(draftId);
+  });
+
   it("keeps a group draft apart from the project's ordinary draft, through a reload", () => {
     const store = useComposerDraftStore.getState();
     const group = { id: "group-1", name: "Launch" };
