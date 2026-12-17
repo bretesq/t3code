@@ -133,7 +133,7 @@ export function SplitThreadControls({ source, excluded, onSplit }: SplitThreadPr
   const gt = useGT();
   const [open, setOpen] = useState<"right" | "below" | null>(null);
   return (
-    <div className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]">
+    <div className="flex shrink-0 items-center gap-1 [-webkit-app-region:no-drag]">
       {(["right", "below"] as const).map((direction) => {
         const label = direction === "right" ? gt`Split right` : gt`Split below`;
         return (
@@ -148,11 +148,16 @@ export function SplitThreadControls({ source, excluded, onSplit }: SplitThreadPr
               disabled={open === direction}
               render={
                 <PopoverTrigger
-                  render={<Button variant="ghost-muted" size="icon-xs" aria-label={label} />}
+                  render={<Button variant="outline" size="xs" aria-label={label} />}
                 />
               }
             >
-              {direction === "right" ? <Columns2Icon /> : <Rows2Icon />}
+              {direction === "right" ? (
+                <Columns2Icon className="size-4" />
+              ) : (
+                <Rows2Icon className="size-4" />
+              )}
+              <span className="hidden @min-[520px]/chat-header:inline">{label}</span>
             </SharedTooltipTrigger>
             <PopoverPopup width="md" align="end" padding="none" aria-label={label}>
               <SplitThreadPicker

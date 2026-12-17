@@ -461,9 +461,16 @@ it("sending from a tile targets only its thread and keeps the main draft intact"
   await userEvent.click(editor);
   await insertText("Unsent in main");
   const mainRef = scopeThreadRef(ENVIRONMENT_ID, main.id);
-  await userEvent.click(page.getByRole("button", { name: "Split right", exact: true }));
+  const splitRight = page.getByRole("button", { name: "Split right", exact: true });
+  const splitBelow = page.getByRole("button", { name: "Split below", exact: true });
+  await expect.element(splitRight.getByText("Split right")).toBeVisible();
+  await expect.element(splitBelow.getByText("Split below")).toBeVisible();
+  await userEvent.click(splitRight);
   await userEvent.click(page.getByRole("option", { name: second.title, exact: false }));
   const tile = page.getByRole("region", { name: second.title });
+  await expect
+    .element(tile.getByRole("button", { name: "Split below", exact: true }))
+    .toBeVisible();
   await userEvent.click(tile.getByTestId("composer-editor"));
   await insertText("Send from second");
   await userEvent.keyboard("{Enter}");
