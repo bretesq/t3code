@@ -11,6 +11,8 @@ interface ThreadTileState {
   readonly threads: readonly ScopedThreadRef[];
   readonly layout: TileLayout | null;
   readonly activeKey: string | null;
+  readonly maximized: boolean;
+  readonly toggleMaximize: (ref: ScopedThreadRef) => void;
   readonly setThreads: (
     threads: readonly ScopedThreadRef[],
     active?: ScopedThreadRef | null,
@@ -19,14 +21,12 @@ interface ThreadTileState {
   readonly activate: (ref: ScopedThreadRef | null) => void;
 }
 
-function tileState(layout: TileLayout | null, key: string | null) {
-  if (!layout || "ref" in layout) return { layout: null, threads: [], activeKey: null };
+function tileState(layout: TileLayout | null, key: string | null, maximized = false) {
+  if (!layout || "ref" in layout)
+    return { layout: null, threads: [], activeKey: null, maximized: false };
   const threads = layoutThreads(layout);
-  return {
-    layout,
-    threads,
-    activeKey: threads.some((ref) => scopedThreadKey(ref) === key) ? key : null,
-  };
+  const activeKey = threads.some((ref) => scopedThreadKey(ref) === key) ? key : null;
+  return { layout, threads, activeKey, maximized: maximized && activeKey !== null };
 }
 
 export const useThreadTileStore = create<ThreadTileState>()(
@@ -35,6 +35,14 @@ export const useThreadTileStore = create<ThreadTileState>()(
       threads: [],
       layout: null,
       activeKey: null,
+      maximized: false,
+      toggleMaximize: (ref) => {
+        const { threads, maximized } = get();
+        const activeKey = scopedThreadKey(ref);
+        if (threads.some((thread) => scopedThreadKey(thread) === activeKey)) {
+          set({ activeKey, maximized: !maximized });
+        }
+      },
       setThreads: (threads, active) =>
         get().setLayout(defaultLayout(threads), active ?? threads[0] ?? null),
       setLayout: (layout, active) => set(tileState(layout, active && scopedThreadKey(active))),
@@ -44,7 +52,8 @@ export const useThreadTileStore = create<ThreadTileState>()(
         const activeKey = state.threads.some((entry) => scopedThreadKey(entry) === key)
           ? key
           : null;
-        if (state.activeKey !== activeKey) set({ activeKey });
+        if (state.activeKey !== activeKey)
+          set({ activeKey, maximized: activeKey !== null && state.maximized });
       },
     }),
     {
@@ -56,10 +65,17 @@ export const useThreadTileStore = create<ThreadTileState>()(
           return createMemoryStorage();
         }
       }),
-      partialize: ({ layout, activeKey }) => ({ layout, activeKey }),
+      partialize: ({ layout, activeKey, maximized }) => ({ layout, activeKey, maximized }),
       merge: (saved, current) => {
         const data = saved as Partial<ThreadTileState> | null;
-        return { ...current, ...tileState(parseTileLayout(data?.layout), data?.activeKey ?? null) };
+        return {
+          ...current,
+          ...tileState(
+            parseTileLayout(data?.layout),
+            data?.activeKey ?? null,
+            data?.maximized === true,
+          ),
+        };
       },
     },
   ),

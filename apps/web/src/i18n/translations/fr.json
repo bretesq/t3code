@@ -23536,5 +23536,20 @@
   "6dd99823c6e64e88": "Ajouter à la mosaïque",
   "b0c21a3d707311d5": "Afficher à côté du fil actuel",
   "d51abfdfc9026b8f": "Scinder à droite",
-  "327103db9e1d1116": "Scinder en bas"
+  "327103db9e1d1116": "Scinder en bas",
+  "5406d4a94488470b": "Dispositions enregistrées",
+  "15d308341602fe2c": "Au moins deux fils doivent être disponibles pour ouvrir cette disposition.",
+  "dfb085bfcb8ae8f2": "Certains fils indisponibles ont été ignorés.",
+  "e2baeef0dacc7540": ["Supprimer la disposition « ", ["name"], " » ? Vos fils resteront ouverts."],
+  "3226749faee28c15": "Nom de la disposition",
+  "44b35526644a4fe0": "Remplacer",
+  "ebfd92cb8b1453f6": "Scindez la vue d’un fil pour enregistrer une disposition.",
+  "99c2550d488ada5f": ["Supprimer la disposition « ", ["name"], " »"],
+  "4c8ef9621db59a9b": "Volet précédent",
+  "f3a3d5f899ab194e": "Volet suivant",
+  "5f88bb448685f7dc": "Faire glisser pour intervertir les volets",
+  "7b0784a23ddb38d7": "Ouvrir le fil ici",
+  "46e0242e6910f932": "Intervertir les volets",
+  "2209bc5291fa4ddb": "Rétablir les volets",
+  "2ff48869ab7473e1": "Agrandir le volet"
 }

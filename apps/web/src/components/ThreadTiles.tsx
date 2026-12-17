@@ -7,7 +7,7 @@ import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { Maximize2Icon, XIcon } from "lucide-react";
+import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
 import { useRef, useState, type ComponentType, type CSSProperties } from "react";
 
 import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
@@ -16,6 +16,7 @@ import {
   useComposerHandleContext,
   type ComposerHandleRef,
 } from "../composerHandleContext";
+import { useThreadTileShortcuts } from "../hooks/useThreadTileShortcuts";
 import { useMediaQuery } from "../hooks/useMediaQuery";
 import { useNewThreadHandler } from "../hooks/useHandleNewThread";
 import { cn } from "../lib/utils";
@@ -25,6 +26,7 @@ import {
   MAX_THREAD_TILES,
   MAX_TILE_SPLIT,
   MIN_TILE_SPLIT,
+  dropThreadOnTile,
   layoutThreads,
   removeTile,
   resizeTile,
@@ -34,8 +36,10 @@ import {
   type TileRect,
 } from "../threadTileLayout";
 import { useThreadTileStore } from "../threadTileStore";
-import { BackgroundThreadContext } from "./chat/backgroundThread";
+import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundThread";
 import { SplitThreadControls } from "./SplitThreadControls";
+import { ThreadLayoutMenu } from "./ThreadLayoutMenu";
+import { ThreadTileDragHandle, ThreadTileDropTarget } from "./ThreadTileDrag";
 import { ThreadTileContext } from "./threadTileContext";
 import { Button } from "./ui/button";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -58,12 +62,19 @@ export function useActivateThread() {
   };
 }
 
+interface PaneActions {
+  maximized: boolean;
+  onCycle: (direction: "previous" | "next") => void;
+}
+
 function TileControls({
+  maximized,
+  onCycle,
   source,
   active,
   layout,
   threads,
-}: {
+}: PaneActions & {
   source: ScopedThreadRef;
   active: ScopedThreadRef;
   layout: TileLayout | null;
@@ -99,7 +110,12 @@ function TileControls({
     useThreadTileStore.getState().setLayout(next, focus ?? null);
     if (closingActive && focus) activate(focus);
   };
-  const maximize = () => {
+  const maximizeLabel = maximized ? gt`Restore panes` : gt`Maximize pane`;
+  const toggleMaximize = () => {
+    useThreadTileStore.getState().toggleMaximize(source);
+    if (scopedThreadKey(active) !== scopedThreadKey(source)) activate(source);
+  };
+  const exit = () => {
     useThreadTileStore.getState().setThreads([]);
     if (scopedThreadKey(active) !== scopedThreadKey(source)) activate(source);
   };
@@ -108,22 +124,33 @@ function TileControls({
       data-tile-actions
       className="flex shrink-0 items-center gap-0.5 [-webkit-app-region:no-drag]"
     >
+      {layout && !maximized ? <ThreadTileDragHandle source={source} /> : null}
       {threads.length < MAX_THREAD_TILES ? (
         <SplitThreadControls source={source} excluded={threads} onSplit={split} />
       ) : null}
+      <ThreadLayoutMenu
+        layout={layout}
+        active={active}
+        onOpen={(next, focus) => {
+          useThreadTileStore.getState().setLayout(next, focus);
+          activate(focus);
+        }}
+        onCycle={onCycle}
+        onExit={exit}
+      />
       {layout ? (
         <>
           <SharedTooltipTrigger
-            label={gt`Exit tiled view`}
+            label={maximizeLabel}
             side="bottom"
             render={
               <Button
                 size="icon-xs"
                 variant="ghost-muted"
-                aria-label={gt`Exit tiled view`}
-                onClick={maximize}
+                aria-label={maximizeLabel}
+                onClick={toggleMaximize}
               >
-                <Maximize2Icon />
+                {maximized ? <Minimize2Icon /> : <Maximize2Icon />}
               </Button>
             }
           />
@@ -225,6 +252,8 @@ function TileDivider({
 }
 
 function WorkspacePane({
+  maximized,
+  onCycle,
   source,
   active,
   current,
@@ -235,7 +264,7 @@ function WorkspacePane({
   background,
   desktop,
   View,
-}: {
+}: PaneActions & {
   source: ScopedThreadRef | null;
   active: ScopedThreadRef | null;
   current: boolean;
@@ -266,9 +295,17 @@ function WorkspacePane({
       return;
     activate(source);
   };
+  const concealed = maximized && !current;
   const controls =
     desktop && source && active ? (
-      <TileControls source={source} active={active} layout={layout} threads={threads} />
+      <TileControls
+        maximized={maximized}
+        onCycle={onCycle}
+        source={source}
+        active={active}
+        layout={layout}
+        threads={threads}
+      />
     ) : null;
   const shown: ThreadRouteTarget =
     current || !source
@@ -289,17 +326,31 @@ function WorkspacePane({
       data-thread-tile={layout && source ? scopedThreadKey(source) : undefined}
       role={layout ? "region" : undefined}
       aria-label={layout ? (shell?.title ?? gt`New thread`) : undefined}
-      style={rect ? rectStyle(rect) : undefined}
+      inert={concealed}
+      style={concealed ? { display: "none" } : rect ? rectStyle(rect) : undefined}
       onPointerDownCapture={select}
       onFocusCapture={select}
     >
       <ThreadTileContext value={{ tiled: layout !== null, threads, controls }}>
         <BackgroundThreadContext value={background || !current}>
           <ComposerHandleContext value={current ? inherited : local}>
-            <View target={shown} background={background || !current} />
+            <HiddenThreadContext value={background || concealed}>
+              <View target={shown} background={background || !current} />
+            </HiddenThreadContext>
           </ComposerHandleContext>
         </BackgroundThreadContext>
       </ThreadTileContext>
+      {source && layout && !background && !concealed ? (
+        <ThreadTileDropTarget
+          source={source}
+          onDrop={(incoming) => {
+            const next = dropThreadOnTile(layout, source, incoming);
+            if (next === layout) return;
+            useThreadTileStore.getState().setLayout(next, incoming);
+            activate(incoming);
+          }}
+        />
+      ) : null}
     </div>
   );
 }
@@ -342,15 +393,28 @@ export function ThreadTiles({
       : null;
   const layout = visible && "direction" in visible ? visible : null;
   const threads = layoutThreads(layout);
+  const activate = useActivateThread();
+  const onCycle = useThreadTileShortcuts({
+    enabled: desktop && !background,
+    active: primary,
+    threads,
+    activate,
+  });
+  const zoom = useThreadTileStore((state) => state.maximized);
+  const maximized = layout !== null && zoom;
+  // Keep the original ChatView mounted through a split, including when its slot moves.
+  const [mainKey, setMainKey] = useState(primaryKey);
+  if (!layout && primaryKey !== mainKey) setMainKey(primaryKey);
   const geometry = layout ? tileGeometry(drag && drag.base === saved ? drag.next : layout) : null;
   const panes = geometry?.panes ?? [{ ref: primary, rect: null }];
   // Repeated splits must leave the titlebar controls and composer reachable.
-  const canvas = geometry
-    ? {
-        minWidth: Math.max(...geometry.panes.map(({ rect }) => (320 * 100) / rect.width)),
-        minHeight: Math.max(...geometry.panes.map(({ rect }) => (280 * 100) / rect.height)),
-      }
-    : undefined;
+  const canvas =
+    geometry && !maximized
+      ? {
+          minWidth: Math.max(...geometry.panes.map(({ rect }) => (400 * 100) / rect.width)),
+          minHeight: Math.max(...geometry.panes.map(({ rect }) => (280 * 100) / rect.height)),
+        }
+      : undefined;
   return (
     <div className={layout ? "flex min-h-0 flex-1 overflow-auto" : "contents"}>
       <div
@@ -358,15 +422,17 @@ export function ThreadTiles({
         data-tile-layout={layout ? "" : undefined}
         className={layout ? "relative min-h-0 flex-1 overflow-hidden" : "contents"}
       >
-        {panes.map(({ ref, rect }, index) => (
+        {panes.map(({ ref, rect }) => (
           <WorkspacePane
-            key={index && ref ? scopedThreadKey(ref) : "main"}
+            key={layout && ref && scopedThreadKey(ref) !== mainKey ? scopedThreadKey(ref) : "main"}
+            maximized={maximized}
+            onCycle={onCycle}
             source={ref}
             active={primary}
             current={!ref || scopedThreadKey(ref) === primaryKey}
             layout={layout}
             threads={threads}
-            rect={rect}
+            rect={maximized ? { left: 0, top: 0, width: 100, height: 100 } : rect}
             target={target}
             background={background}
             desktop={desktop}
@@ -374,6 +440,7 @@ export function ThreadTiles({
           />
         ))}
         {layout &&
+          !maximized &&
           saved &&
           geometry?.dividers.map((divider) => (
             <TileDivider

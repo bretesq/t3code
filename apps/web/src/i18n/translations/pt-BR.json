@@ -23437,5 +23437,20 @@
   "6dd99823c6e64e88": "Adicionar ao mosaico",
   "b0c21a3d707311d5": "Mostrar ao lado da thread atual",
   "d51abfdfc9026b8f": "Dividir à direita",
-  "327103db9e1d1116": "Dividir para baixo"
+  "327103db9e1d1116": "Dividir para baixo",
+  "5406d4a94488470b": "Layouts salvos",
+  "15d308341602fe2c": "Para abrir este layout, é preciso ter pelo menos duas threads disponíveis.",
+  "dfb085bfcb8ae8f2": "Algumas threads estavam indisponíveis e foram ignoradas.",
+  "e2baeef0dacc7540": ["Excluir o layout “", ["name"], "”? Suas threads continuarão abertas."],
+  "3226749faee28c15": "Nome do layout",
+  "44b35526644a4fe0": "Substituir",
+  "ebfd92cb8b1453f6": "Divida a visualização de uma thread para salvar um layout.",
+  "99c2550d488ada5f": ["Excluir o layout “", ["name"], "”"],
+  "4c8ef9621db59a9b": "Painel anterior",
+  "f3a3d5f899ab194e": "Próximo painel",
+  "5f88bb448685f7dc": "Arraste para trocar os painéis de lugar",
+  "7b0784a23ddb38d7": "Abrir thread aqui",
+  "46e0242e6910f932": "Trocar painéis de lugar",
+  "2209bc5291fa4ddb": "Restaurar painéis",
+  "2ff48869ab7473e1": "Maximizar painel"
 }

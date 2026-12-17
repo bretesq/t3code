@@ -6,6 +6,7 @@ import { useThreadTileStore, tileStartupPath } from "./threadTileStore";
 
 import {
   defaultLayout,
+  dropThreadOnTile,
   layoutThreads,
   parseTileLayout,
   removeTile,
@@ -42,6 +43,18 @@ it("keeps the selected pane's nested splits and environment identities through r
   });
 });
 
+it("swaps a tiled thread or replaces just the drop target without changing split ratios", () => {
+  const layout = splitTile(resizeTile(defaultLayout([a, b])!, "", 63), b, "below", c);
+  const swapped = dropThreadOnTile(layout, c, a);
+  expect(layoutThreads(swapped)).toEqual([c, b, a]);
+  const replaced = dropThreadOnTile(swapped, b, d);
+  expect(layoutThreads(replaced)).toEqual([c, d, a]);
+  expect(tileGeometry(replaced).dividers).toEqual(tileGeometry(layout).dividers);
+  expect(dropThreadOnTile(layout, b, b)).toBe(layout);
+  expect(dropThreadOnTile(layout, d, a)).toBe(layout);
+  expect(layoutThreads(layout)).toEqual([a, b, c]);
+});
+
 it("rejects duplicate editors, invalid references and oversized or corrupt saved trees", () => {
   const layout = defaultLayout([a, b])!;
   expect(splitTile(layout, b, "right", a)).toBe(layout);
@@ -61,7 +74,9 @@ it("rejects duplicate editors, invalid references and oversized or corrupt saved
 it("resumes the saved pane only on a fresh launch and clears the layout on exit", async () => {
   const store = useThreadTileStore.getState();
   const layout = splitTile(resizeTile(defaultLayout([a, b])!, "", 60), b, "below", c);
-  store.setLayout(layout, b);
+  store.setLayout(layout, a);
+  store.toggleMaximize(b);
+  expect(useThreadTileStore.getState().maximized).toBe(true);
   const { storage, name } = useThreadTileStore.persist.getOptions();
   const saved = await storage!.getItem(name!);
   store.setThreads([]);
@@ -71,7 +86,15 @@ it("resumes the saved pane only on a fresh launch and clears the layout on exit"
   expect(tileStartupPath("/", () => null)).toBe("/remote/thread-a");
   expect(tileStartupPath("/", () => "unsent")).toBe("/draft/unsent");
   expect(tileStartupPath("/local/thread-c", () => null)).toBeNull();
+  expect(useThreadTileStore.getState().maximized).toBe(true);
+  store.activate(c);
+  expect(useThreadTileStore.getState().maximized).toBe(true);
+  store.toggleMaximize(c);
+  expect(useThreadTileStore.getState().maximized).toBe(false);
+  expect(useThreadTileStore.getState().layout).toEqual(layout);
+  store.toggleMaximize(b);
   store.activate(d);
+  expect(useThreadTileStore.getState().maximized).toBe(false);
   expect(tileStartupPath("/", () => null)).toBeNull();
   store.setThreads([]);
   await useThreadTileStore.persist.rehydrate();

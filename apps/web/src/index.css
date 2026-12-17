@@ -1967,6 +1967,11 @@ code {
   --pele-critical: var(--destructive);
 }
 
+/* A hosted preview sits outside its tile and consumes pointerup in the guest document. */
+:root[data-thread-dragging] :is([data-electron-browser-host] *, iframe) {
+  pointer-events: none !important;
+}
+
 /* Window drag region (frameless titlebar) */
 .drag-region {
   -webkit-app-region: drag;

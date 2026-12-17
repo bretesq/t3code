@@ -300,7 +300,10 @@ export const ChatHeader = memo(function ChatHeader({
     >
       <WorkspaceBreadcrumb
         ariaLabel={gt`Thread breadcrumb`}
-        className="flex-1 overflow-clip [overflow-clip-margin:2px]"
+        className={cn(
+          "flex-1 overflow-clip [overflow-clip-margin:2px]",
+          tile?.tiled && "@max-[360px]/chat-header:[&_li:not([aria-current])]:hidden",
+        )}
       >
         {activeProject ? (
           <>

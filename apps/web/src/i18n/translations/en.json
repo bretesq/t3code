@@ -23129,5 +23129,20 @@
   "6dd99823c6e64e88": "Add to tiles",
   "b0c21a3d707311d5": "Tile with current thread",
   "d51abfdfc9026b8f": "Split right",
-  "327103db9e1d1116": "Split below"
+  "327103db9e1d1116": "Split below",
+  "5406d4a94488470b": "Saved layouts",
+  "15d308341602fe2c": "At least two threads must be available to open this layout.",
+  "dfb085bfcb8ae8f2": "Some threads were unavailable and were skipped.",
+  "e2baeef0dacc7540": ["Delete layout \"", ["name"], "\"? Your threads will stay open."],
+  "3226749faee28c15": "Layout name",
+  "44b35526644a4fe0": "Replace",
+  "ebfd92cb8b1453f6": "Split a thread to save a layout.",
+  "99c2550d488ada5f": ["Delete layout \"", ["name"], "\""],
+  "4c8ef9621db59a9b": "Previous pane",
+  "f3a3d5f899ab194e": "Next pane",
+  "5f88bb448685f7dc": "Drag to swap panes",
+  "7b0784a23ddb38d7": "Open thread here",
+  "46e0242e6910f932": "Swap panes",
+  "2209bc5291fa4ddb": "Restore panes",
+  "2ff48869ab7473e1": "Maximize pane"
 }

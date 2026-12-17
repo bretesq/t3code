@@ -23270,5 +23270,20 @@
   "6dd99823c6e64e88": "Lägg till i rutnätet",
   "b0c21a3d707311d5": "Visa bredvid aktuell tråd",
   "d51abfdfc9026b8f": "Dela åt höger",
-  "327103db9e1d1116": "Dela nedåt"
+  "327103db9e1d1116": "Dela nedåt",
+  "5406d4a94488470b": "Sparade layouter",
+  "15d308341602fe2c": "Minst två trådar måste vara tillgängliga för att öppna den här layouten.",
+  "dfb085bfcb8ae8f2": "Några trådar var inte tillgängliga och hoppades över.",
+  "e2baeef0dacc7540": ["Ta bort layouten ”", ["name"], "”? Dina trådar förblir öppna."],
+  "3226749faee28c15": "Layoutnamn",
+  "44b35526644a4fe0": "Ersätt",
+  "ebfd92cb8b1453f6": "Dela en trådvy för att spara en layout.",
+  "99c2550d488ada5f": ["Ta bort layouten ”", ["name"], "”"],
+  "4c8ef9621db59a9b": "Föregående ruta",
+  "f3a3d5f899ab194e": "Nästa ruta",
+  "5f88bb448685f7dc": "Dra för att byta plats på rutorna",
+  "7b0784a23ddb38d7": "Öppna tråden här",
+  "46e0242e6910f932": "Byt plats på rutorna",
+  "2209bc5291fa4ddb": "Återställ rutorna",
+  "2ff48869ab7473e1": "Maximera rutan"
 }

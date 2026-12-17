@@ -11,6 +11,7 @@ import { Columns2Icon, MessageSquareIcon, PlusIcon, Rows2Icon } from "lucide-rea
 import { useState } from "react";
 
 import { useComposerDraftStore } from "~/composerDraftStore";
+import { threadTileShortcutLabel } from "~/hooks/useThreadTileShortcuts";
 import { useProjects, useQuietThreadShell, useQuietThreadShells } from "~/state/entities";
 import { useConnectedEnvironmentIds, useEnvironmentIdentities } from "~/state/environments";
 import { useThreadSearch } from "~/state/queries";
@@ -19,6 +20,7 @@ import { useThreadPopoutStore } from "~/threadPopoutStore";
 import { threadLinkMatcher } from "./ThreadLinkPicker.logic";
 import { Button } from "./ui/button";
 import { Command, CommandInput, CommandItem, CommandList } from "./ui/command";
+import { Kbd } from "./ui/kbd";
 import { PickerRowContent } from "./ui/picker-row-content";
 import { Popover, PopoverPopup, PopoverTrigger } from "./ui/popover";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -143,12 +145,25 @@ export function SplitThreadControls({ source, excluded, onSplit }: SplitThreadPr
             onOpenChange={(next) => setOpen(next ? direction : null)}
           >
             <SharedTooltipTrigger
-              label={label}
+              label={
+                <span className="inline-flex items-center gap-2">
+                  {label}
+                  <Kbd>{threadTileShortcutLabel(direction)}</Kbd>
+                </span>
+              }
               side="bottom"
               disabled={open === direction}
               render={
                 <PopoverTrigger
-                  render={<Button variant="outline" size="xs" aria-label={label} />}
+                  render={
+                    <Button
+                      variant="outline"
+                      size="xs"
+                      aria-label={label}
+                      data-thread-split={direction}
+                      data-split-source={scopedThreadKey(source)}
+                    />
+                  }
                 />
               }
             >
@@ -157,7 +172,7 @@ export function SplitThreadControls({ source, excluded, onSplit }: SplitThreadPr
               ) : (
                 <Rows2Icon className="size-4" />
               )}
-              <span className="hidden @min-[520px]/chat-header:inline">{label}</span>
+              <span className="hidden @min-[480px]/chat-header:inline">{label}</span>
             </SharedTooltipTrigger>
             <PopoverPopup width="md" align="end" padding="none" aria-label={label}>
               <SplitThreadPicker

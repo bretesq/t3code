@@ -2023,7 +2023,11 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       groupDragThreads(dragKey)[0]?.group?.name ||
       (threadRef && readThreadShell(threadRef)?.title.trim()) ||
       gt`Thread`;
-    moveThreadContextDragGhost(point, { title, count: threads.length });
+    moveThreadContextDragGhost(
+      point,
+      { title, count: threads.length },
+      threads.length === 1 ? threads[0] : undefined,
+    );
     return true;
   };
   const dropThreadContextDrag = (point: { x: number; y: number }) => {

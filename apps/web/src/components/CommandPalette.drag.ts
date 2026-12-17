@@ -1,12 +1,7 @@
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { flushSync } from "react-dom";
 import { dispatchCommandPalette } from "../commandPaletteStore";
-import { SidebarPointerSensor } from "./Sidebar.pointer";
-import {
-  dropThreadContext,
-  endThreadContextDrag,
-  moveThreadContextDrag,
-} from "./chat/threadContextDrag";
+import { startThreadDrag } from "./chat/threadContextDrag";
 
 export function startPaletteThreadDrag(
   event: PointerEvent,
@@ -15,22 +10,7 @@ export function startPaletteThreadDrag(
 ) {
   if (!event.isPrimary || event.button !== 0 || event.pointerType === "touch") return;
   // The document-owned sensor must survive closing and unmounting the palette on activation.
-  return new SidebarPointerSensor({
-    event,
-    active: `${thread.environmentId}:${thread.threadId}`,
-    options: {
-      distance: 6,
-      onAttach: () => {},
-      onFinish: endThreadContextDrag,
-      onDrop: (point) => dropThreadContext(point, [{ ...thread, title }]),
-    },
-    onStart: () => {
-      flushSync(() => dispatchCommandPalette({ _tag: "SetOpen", open: false }));
-    },
-    onMove: (point) => moveThreadContextDrag(point, { title, count: 1 }),
-    onPending: () => {},
-    onAbort: () => {},
-    onCancel: () => {},
-    onEnd: () => {},
+  return startThreadDrag(event, thread, title, "thread", () => {
+    flushSync(() => dispatchCommandPalette({ _tag: "SetOpen", open: false }));
   });
 }

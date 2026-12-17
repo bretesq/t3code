@@ -26,6 +26,23 @@ Configure whether `Enter` sends or requires `mod+Enter` in **Settings â†’ Chat â
 
 In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right` to return to search or move into effort levels, and `Up`/`Down`/`Enter` to select.
 
+## Tiled threads
+
+On desktop and in wide web windows, split the active pane and choose another thread or start a new one. You can tile up to four threads.
+
+| Action        | Shortcut      |
+| ------------- | ------------- |
+| Split right   | `mod+\`       |
+| Split below   | `mod+shift+\` |
+| Previous pane | `mod+alt+[`   |
+| Next pane     | `mod+alt+]`   |
+
+On macOS, use Option for Alt. These shortcuts work outside terminals and yield to configured keybindings. Switching panes also works while a pane is maximized.
+
+Drag a pane by the grip in its header to swap it with another pane. Drop a sidebar thread on a pane to replace its contents, or on the composer to attach a reference. Replacing a thread leaves its draft intact.
+
+Open **Saved layouts** in the thread header to name an arrangement or reopen it on this device. **Maximize pane** keeps the arrangement available through **Restore panes**. **Exit tiled view** returns to one thread and keeps named layouts.
+
 ## Copy pull request and thread references
 
 - `mod+shift+c`: Copies the open PR's URL (or copies a thread chip link when no PR is open).

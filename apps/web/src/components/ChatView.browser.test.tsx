@@ -20,6 +20,7 @@ import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
+import { useThreadLayoutLibrary } from "~/threadLayoutLibrary";
 import { useThreadTileStore } from "~/threadTileStore";
 import {
   ENVIRONMENT_ID,
@@ -482,6 +483,63 @@ it("sending from a tile targets only its thread and keeps the main draft intact"
   await userEvent.click(tile.getByRole("button", { name: "Close tile" }));
   await expect.element(editor).toHaveTextContent("Unsent in main");
   expect(readComposerDraftPrompt(mainRef)).toBe("Unsent in main");
+});
+
+it("reopens a saved layout with the active pane and drafts intact after maximizing and exiting", async () => {
+  await page.viewport(1560, 900);
+  const main = threadWithHistory("review", 1);
+  const second = threadWithHistory("implementation", 1);
+  using _environment = installFakeEnvironment([main, second], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${main.id}`] }),
+  );
+  await router.load();
+  using _tiles = {
+    [Symbol.dispose]: () => {
+      useThreadTileStore.getState().setThreads([]);
+      useThreadLayoutLibrary.getState().remove("Review pair");
+    },
+  };
+  await using _app = await render(<AppRoot router={router} />, { router: false });
+  const button = (name: string) => page.getByRole("button", { name, exact: true });
+  await userEvent.click(page.getByTestId("composer-editor"));
+  await insertText("Review note");
+  await userEvent.click(button("Split right"));
+  await userEvent.click(page.getByRole("option", { name: second.title, exact: false }));
+  const first = page.getByRole("region", { name: main.title });
+  const tile = page.getByRole("region", { name: second.title });
+  await userEvent.click(tile.getByTestId("composer-editor"));
+  await insertText("Implement note");
+  await userEvent.click(tile.getByRole("button", { name: "Saved layouts" }));
+  await userEvent.fill(page.getByRole("textbox", { name: "Layout name" }), "Review pair");
+  await userEvent.click(button("Save"));
+  await expect.element(button("Review pair")).toBeVisible();
+  await userEvent.keyboard("{Escape}");
+  await userEvent.click(first.getByRole("button", { name: "Maximize pane" }));
+  await expect.element(first.getByRole("button", { name: "Restore panes" })).toBeVisible();
+  await expect.element(first.getByTestId("composer-editor")).toHaveTextContent("Review note");
+  expect(document.querySelectorAll("[data-thread-tile]:not([inert])")).toHaveLength(1);
+  await userEvent.click(button("Restore panes"));
+  await expect.element(tile.getByTestId("composer-editor")).toHaveTextContent("Implement note");
+  await userEvent.click(first.getByRole("button", { name: "Saved layouts" }));
+  await userEvent.click(button("Exit tiled view"));
+  await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Review note");
+  await userEvent.click(button("Saved layouts"));
+  await userEvent.click(button("Review pair"));
+  await expect.element(tile.getByTestId("composer-editor")).toHaveTextContent("Implement note");
+  await expect.element(first.getByTestId("composer-editor")).toHaveTextContent("Review note");
+  await vi.waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/${ENVIRONMENT_ID}/${second.id}`),
+  );
+  await expect.element(button("Review pair")).not.toBeInTheDocument();
+  await userEvent.click(tile.getByTestId("composer-editor"));
+  const mod = navigator.platform.includes("Mac") ? "Meta" : "Control";
+  await userEvent.keyboard(`{${mod}>}{Alt>}{BracketLeft}{/Alt}{/${mod}}`);
+  await expect.element(first.getByTestId("composer-editor")).toHaveFocus();
 });
 
 it("a rejected send leaves the timeline when a new draft was typed meanwhile", async () => {

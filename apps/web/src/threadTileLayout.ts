@@ -113,6 +113,29 @@ export function splitTile(
   );
 }
 
+/** An editor can only be mounted once, so dropping an open thread exchanges the two slots. */
+export function dropThreadOnTile(
+  layout: TileLayout,
+  target: ScopedThreadRef,
+  incoming: ScopedThreadRef,
+): TileLayout {
+  const from = scopedThreadKey(incoming);
+  const to = scopedThreadKey(target);
+  if (from === to || !layoutThreads(layout).some((ref) => scopedThreadKey(ref) === to)) {
+    return layout;
+  }
+  function visit(node: TileLayout): TileLayout {
+    if ("ref" in node) {
+      const key = scopedThreadKey(node.ref);
+      if (key === to) return { ref: incoming };
+      if (key === from) return { ref: target };
+      return node;
+    }
+    return { ...node, first: visit(node.first), second: visit(node.second) };
+  }
+  return visit(layout);
+}
+
 export function removeTile(layout: TileLayout, ref: ScopedThreadRef): TileLayout | null {
   return replaceTile(layout, scopedThreadKey(ref), null);
 }

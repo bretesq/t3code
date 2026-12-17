@@ -23429,5 +23429,20 @@
   "6dd99823c6e64e88": "Añadir al mosaico",
   "b0c21a3d707311d5": "Mostrar junto al hilo actual",
   "d51abfdfc9026b8f": "Dividir a la derecha",
-  "327103db9e1d1116": "Dividir hacia abajo"
+  "327103db9e1d1116": "Dividir hacia abajo",
+  "5406d4a94488470b": "Diseños guardados",
+  "15d308341602fe2c": "Se necesitan al menos dos hilos disponibles para abrir este diseño.",
+  "dfb085bfcb8ae8f2": "Se omitieron algunos hilos porque no estaban disponibles.",
+  "e2baeef0dacc7540": ["¿Eliminar el diseño «", ["name"], "»? Tus hilos seguirán abiertos."],
+  "3226749faee28c15": "Nombre del diseño",
+  "44b35526644a4fe0": "Reemplazar",
+  "ebfd92cb8b1453f6": "Divide la vista de un hilo para guardar un diseño.",
+  "99c2550d488ada5f": ["Eliminar el diseño «", ["name"], "»"],
+  "4c8ef9621db59a9b": "Panel anterior",
+  "f3a3d5f899ab194e": "Panel siguiente",
+  "5f88bb448685f7dc": "Arrastra para intercambiar los paneles",
+  "7b0784a23ddb38d7": "Abrir hilo aquí",
+  "46e0242e6910f932": "Intercambiar paneles",
+  "2209bc5291fa4ddb": "Restaurar paneles",
+  "2ff48869ab7473e1": "Maximizar panel"
 }

@@ -25075,5 +25075,20 @@
   "6dd99823c6e64e88": "Dodaj do kafelków",
   "b0c21a3d707311d5": "Wyświetl obok bieżącego wątku",
   "d51abfdfc9026b8f": "Podziel w prawo",
-  "327103db9e1d1116": "Podziel w dół"
+  "327103db9e1d1116": "Podziel w dół",
+  "5406d4a94488470b": "Zapisane układy",
+  "15d308341602fe2c": "Aby otworzyć ten układ, muszą być dostępne co najmniej dwa wątki.",
+  "dfb085bfcb8ae8f2": "Pominięto niedostępne wątki.",
+  "e2baeef0dacc7540": ["Usunąć układ „", ["name"], "”? Wątki pozostaną otwarte."],
+  "3226749faee28c15": "Nazwa układu",
+  "44b35526644a4fe0": "Zastąp",
+  "ebfd92cb8b1453f6": "Podziel widok wątku, aby zapisać układ.",
+  "99c2550d488ada5f": ["Usuń układ „", ["name"], "”"],
+  "4c8ef9621db59a9b": "Poprzedni kafelek",
+  "f3a3d5f899ab194e": "Następny kafelek",
+  "5f88bb448685f7dc": "Przeciągnij, aby zamienić kafelki miejscami",
+  "7b0784a23ddb38d7": "Otwórz wątek tutaj",
+  "46e0242e6910f932": "Zamień kafelki miejscami",
+  "2209bc5291fa4ddb": "Przywróć kafelki",
+  "2ff48869ab7473e1": "Maksymalizuj kafelek"
 }
