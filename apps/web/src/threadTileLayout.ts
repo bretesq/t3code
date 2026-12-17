@@ -2,8 +2,8 @@ import { scopedThreadKey, scopeThreadRef } from "@t3tools/client-runtime/environ
 import { ScopedThreadRef } from "@t3tools/contracts";
 import * as Schema from "effect/Schema";
 
-export const MIN_TILE_SPLIT = 30;
-export const MAX_TILE_SPLIT = 70;
+const MIN_TILE_SPLIT = 30;
+const MAX_TILE_SPLIT = 70;
 
 type Direction = "right" | "below";
 export type TileArrangement = "columns" | "rows" | "grid" | "primary";
