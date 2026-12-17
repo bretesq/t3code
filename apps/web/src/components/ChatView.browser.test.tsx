@@ -20,6 +20,7 @@ import { getRouter } from "~/router";
 import { buildAskAboutPullRequestHandoff } from "~/components/pullRequest/pullRequestDetail.logic";
 import { writeHandoffToComposer } from "~/components/pullRequest/usePullRequestActions";
 import { openThreadPopout, threadPopoutWindow } from "~/threadPopoutStore";
+import { useThreadTileStore } from "~/threadTileStore";
 import {
   ENVIRONMENT_ID,
   PROJECT_ID,
@@ -436,6 +437,45 @@ it("a draft opened with a pull request chip starts with the caret after the chip
   await insertText("/");
   // Typed text belongs after the chip; before it, `/` touches the chip's link and reads as a path.
   await vi.waitFor(() => expect(editor.element().textContent?.trimEnd().endsWith("/")).toBe(true));
+});
+
+it("sending from a tile targets only its thread and keeps the main draft intact", async () => {
+  await page.viewport(1440, 900);
+  const main = threadWithHistory("main-tile", 1);
+  const second = threadWithHistory("second-tile", 1);
+  using _environment = installFakeEnvironment([main, second], { acceptCommands: true });
+  __setClientSettingsForTests({
+    ...DEFAULT_CLIENT_SETTINGS,
+    onboardingCompletedAt: "2026-01-01T00:00:00.000Z",
+  });
+  const router = getRouter(
+    createMemoryHistory({ initialEntries: [`/${ENVIRONMENT_ID}/${main.id}`] }),
+  );
+  await router.load();
+  using _tiles = { [Symbol.dispose]: () => useThreadTileStore.getState().setThreads([]) };
+  await using _app = await render(<AppRoot router={router} />, {
+    // AppRoot brings its own router.
+    router: false,
+  });
+  const editor = page.getByTestId("composer-editor");
+  await userEvent.click(editor);
+  await insertText("Unsent in main");
+  const mainRef = scopeThreadRef(ENVIRONMENT_ID, main.id);
+  await act(() =>
+    useThreadTileStore.getState().setThreads([mainRef, scopeThreadRef(ENVIRONMENT_ID, second.id)]),
+  );
+  const tile = page.getByRole("region", { name: second.title });
+  await userEvent.click(tile.getByTestId("composer-editor"));
+  await insertText("Send from second");
+  await userEvent.keyboard("{Enter}");
+  await vi.waitFor(() =>
+    expect(dispatchedCommands().filter((command) => command.type === "message.dispatch")).toEqual([
+      expect.objectContaining({ threadId: second.id }),
+    ]),
+  );
+  await userEvent.click(tile.getByRole("button", { name: "Close tile" }));
+  await expect.element(editor).toHaveTextContent("Unsent in main");
+  expect(readComposerDraftPrompt(mainRef)).toBe("Unsent in main");
 });
 
 it("a rejected send leaves the timeline when a new draft was typed meanwhile", async () => {

@@ -25067,5 +25067,12 @@
   "020d18c320e5dd3f": "Przenieś niżej",
   "f706aecb14cff5d5": ["Wejście: ", ["tokens"], ", ", ["cached"], " z pamięci podręcznej"],
   "4dfea773d58f15a8": ["Wejście: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Wyjście: ", ["tokens"]],
+  "2dd50cd7c55cacca": "Ułóż wybrane wątki obok siebie",
+  "31a015355ca74dc7": "Wątek niedostępny",
+  "4f7bf9d266d79702": "Zamknij widok kafelkowy",
+  "df147088ec7c1aea": "Zamknij kafelek",
+  "4cbad4de7d0cfa37": "Zmień rozmiar kafelków",
+  "6dd99823c6e64e88": "Dodaj do kafelków",
+  "b0c21a3d707311d5": "Wyświetl obok bieżącego wątku"
 }

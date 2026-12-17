@@ -6,6 +6,7 @@ import { m, type MessageResolver } from "../i18n/messages";
 
 export type ThreadActionMenuId =
   | "find"
+  | "tile"
   | "popout"
   | "new-thread-on-branch"
   | "turn-into-project"
@@ -153,6 +154,7 @@ export type SidebarThreadMenuState = Omit<
   "canFind" | "autoSettleEnabled" | "groups" | "supports"
 > & {
   readonly supports: Omit<ThreadActionMenuState["supports"], "autoSettleOptOut">;
+  readonly tileAction?: "start" | "add" | null;
   /** Delete asks first only while the confirm setting is on, so only then does it read Delete…. */
   readonly confirmsDelete: boolean;
 };
@@ -166,6 +168,7 @@ export function threadActionRequiresOperate(action: ThreadActionMenuId): boolean
     "find",
     "organize",
     "hand-off",
+    "tile",
     "popout",
     "new-thread-on-branch",
     "project-settings",
@@ -489,6 +492,17 @@ export function buildSidebarThreadMenuItems(
       ),
     ],
     [
+      ...(state.tileAction
+        ? [
+            {
+              id: "tile" as const,
+              label:
+                state.tileAction === "add"
+                  ? resolve(msg("Add to tiles"))
+                  : resolve(msg("Tile with current thread")),
+            },
+          ]
+        : []),
       ...(state.canPopout
         ? [
             {

@@ -90,6 +90,7 @@ describe("buildSidebarThreadMenuItems", () => {
       ...baseState,
       canOperate: false,
       canTriage: true,
+      tileAction: "start",
       grouped: false,
       branch: "main",
       canShareWithGuest: true,

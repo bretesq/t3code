@@ -23528,5 +23528,12 @@
   "020d18c320e5dd3f": "Descendre",
   "f706aecb14cff5d5": ["Entrée : ", ["tokens"], ", ", ["cached"], " en cache"],
   "4dfea773d58f15a8": ["Entrée : ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Sortie : ", ["tokens"]],
+  "2dd50cd7c55cacca": "Afficher les fils sélectionnés en mosaïque",
+  "31a015355ca74dc7": "Fil indisponible",
+  "4f7bf9d266d79702": "Quitter la vue en mosaïque",
+  "df147088ec7c1aea": "Fermer la vignette",
+  "4cbad4de7d0cfa37": "Redimensionner les vignettes",
+  "6dd99823c6e64e88": "Ajouter à la mosaïque",
+  "b0c21a3d707311d5": "Afficher à côté du fil actuel"
 }

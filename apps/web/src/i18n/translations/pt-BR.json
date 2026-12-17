@@ -23429,5 +23429,12 @@
   "020d18c320e5dd3f": "Mover para baixo",
   "f706aecb14cff5d5": ["Entrada: ", ["tokens"], ", ", ["cached"], " em cache"],
   "4dfea773d58f15a8": ["Entrada: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Saída: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Saída: ", ["tokens"]],
+  "2dd50cd7c55cacca": "Mostrar threads selecionadas em mosaico",
+  "31a015355ca74dc7": "Thread indisponível",
+  "4f7bf9d266d79702": "Sair da visualização em mosaico",
+  "df147088ec7c1aea": "Fechar painel",
+  "4cbad4de7d0cfa37": "Redimensionar painéis",
+  "6dd99823c6e64e88": "Adicionar ao mosaico",
+  "b0c21a3d707311d5": "Mostrar ao lado da thread atual"
 }

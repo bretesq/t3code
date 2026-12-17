@@ -199,6 +199,7 @@ import {
 } from "./threadActionMenu.logic";
 import { closeThreadPopout, isThreadPoppedOut, threadPopoutsSupported } from "../threadPopoutStore";
 import { popOutThread } from "../threadPopoutActions";
+import { MAX_THREAD_TILES, useThreadTileStore } from "../threadTileStore";
 import {
   applySidebarThreadDrop,
   groupSidebarThreadsByProject,
@@ -2789,6 +2790,26 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
     }
   };
 
+  const canTileThreads = (refs: readonly ScopedThreadRef[]) =>
+    !isMobile &&
+    refs.length >= 2 &&
+    refs.length <= MAX_THREAD_TILES &&
+    new Set(refs.map(scopedThreadKey)).size === refs.length &&
+    !refs.some(isThreadPoppedOut);
+
+  const tileThreads = (refs: readonly ScopedThreadRef[]) => {
+    if (!canTileThreads(refs)) return;
+    useThreadTileStore.getState().setThreads(refs);
+    if (
+      routeTarget?.kind === "server" &&
+      refs.some((ref) => scopedThreadKey(ref) === routeThreadKey)
+    ) {
+      clearSelection();
+    } else {
+      void navigateToThread(refs[0]!);
+    }
+  };
+
   const handleMultiSelectContextMenu = useStableCallback(
     async (position: { x: number; y: number }, source: ContextMenuSource) => {
       const api = readLocalApi();
@@ -2804,6 +2825,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         const thread = threadByKeyRef.current.get(threadKey);
         return thread ? [thread] : [];
       });
+      const selectedRefs = selectedThreads.map((thread) =>
+        scopeThreadRef(thread.environmentId, thread.id),
+      );
       const settlingThreads = selectedThreads.filter(
         (thread) => thread.settledOverride !== "settled",
       );
@@ -2843,7 +2867,6 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
       const groups = joinableGroups(selectedThreads);
       const clicked = await settlePromise(() =>
         api.contextMenu.show(
-          // Same groups as the single-thread menu: status, edit and organize, remove.
           joinMenuGroups([
             [
               ...(unpinMenuItem
@@ -2887,6 +2910,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 : []),
             ],
             [
+              ...(canTileThreads(selectedRefs)
+                ? [{ id: "tile", label: gt`Tile selected threads` }]
+                : []),
               ...(titleRegenerationMenuItem
                 ? [
                     {
@@ -2919,6 +2945,10 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         ),
       );
       if (clicked._tag === "Failure" || clicked.value === null) return;
+      if (clicked.value === "tile") {
+        tileThreads(selectedRefs);
+        return;
+      }
       const actionTargets =
         clicked.value === "unpin"
           ? pinnedSelectedThreads
@@ -3155,6 +3185,12 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
         );
         // The menu item the user reads decides the action, also when the pop-out closes meanwhile.
         const wasPoppedOut = isThreadPoppedOut(threadRef);
+        const tiles = useThreadTileStore.getState().threads;
+        const addingToTiles = tiles.some((ref) => scopedThreadKey(ref) === routeThreadKey);
+        const nextTiles =
+          routeTarget?.kind === "server"
+            ? [...(addingToTiles ? tiles : [routeTarget.threadRef]), threadRef]
+            : [];
         const clicked = await settlePromise(() =>
           api.contextMenu.show(
             buildSidebarThreadMenuItems({
@@ -3183,6 +3219,7 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
                 readCanMoveThreads(threadRef.environmentId),
               canTurnIntoProject: canTurnThreadIntoProject(threadRef),
               canRename: !fromSearch,
+              tileAction: canTileThreads(nextTiles) ? (addingToTiles ? "add" : "start") : null,
               // With Labs off, an open window still offers its way back.
               canPopout: threadPopoutsSupported && (threadPopoutWindowsEnabled || wasPoppedOut),
               isPoppedOut: wasPoppedOut,
@@ -3227,6 +3264,9 @@ export default function Sidebar({ routeReveal }: { routeReveal: SidebarRouteReve
             return;
           case "ungroup":
             void setThreadGroups(ungrouped([thread]));
+            return;
+          case "tile":
+            tileThreads(nextTiles);
             return;
           case "popout":
             if (wasPoppedOut) closeThreadPopout(threadRef);

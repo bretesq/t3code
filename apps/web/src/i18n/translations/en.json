@@ -23121,5 +23121,12 @@
   "020d18c320e5dd3f": "Move down",
   "f706aecb14cff5d5": ["Input: ", ["tokens"], ", ", ["cached"], " cached"],
   "4dfea773d58f15a8": ["Input: ", ["tokens"]],
-  "a9de1f058a7e1f55": ["Output: ", ["tokens"]]
+  "a9de1f058a7e1f55": ["Output: ", ["tokens"]],
+  "2dd50cd7c55cacca": "Tile selected threads",
+  "31a015355ca74dc7": "Thread unavailable",
+  "4f7bf9d266d79702": "Exit tiled view",
+  "df147088ec7c1aea": "Close tile",
+  "4cbad4de7d0cfa37": "Resize tiles",
+  "6dd99823c6e64e88": "Add to tiles",
+  "b0c21a3d707311d5": "Tile with current thread"
 }
