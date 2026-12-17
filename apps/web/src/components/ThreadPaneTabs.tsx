@@ -27,6 +27,7 @@ import { textDirection } from "~/textDirection";
 import { useUiStateStore } from "~/uiStateStore";
 import { COLLAPSED_SIDEBAR_TITLEBAR_INSET_CLASS } from "~/workspaceTitlebar";
 import { resolveThreadLastVisitedAt } from "./Sidebar.logic";
+import { useThreadTileDrag } from "./ThreadTileDrag";
 import { Button } from "./ui/button";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
 
@@ -102,6 +103,20 @@ interface ThreadPaneTabsProps {
   onClose: (ref: ScopedThreadRef) => void;
 }
 
+export function usePaneTitle(source: ScopedThreadRef, active: boolean) {
+  const gt = useGT();
+  const name = useAtomValue(
+    environmentThreadShells.threadShellAtom(source),
+    (shell) => shell?.title,
+  );
+  const draft = useComposerDraftStore((store) => {
+    if (name || active) return null;
+    const id = store.getDraftIdByRef(source);
+    return id && store.draftsByThreadKey[id]?.prompt.slice(0, 100).trim().split("\n", 1)[0];
+  });
+  return name || draft || gt`New thread`;
+}
+
 function ThreadTab({
   source,
   active,
@@ -115,22 +130,15 @@ function ThreadTab({
 }) {
   const gt = useGT();
   const status = usePaneActivity(source);
-  const name = useAtomValue(
-    environmentThreadShells.threadShellAtom(source),
-    (shell) => shell?.title,
-  );
-  const draft = useComposerDraftStore((store) => {
-    if (name || active) return null;
-    const id = store.getDraftIdByRef(source);
-    return id && store.draftsByThreadKey[id]?.prompt.slice(0, 100).trim().split("\n", 1)[0];
-  });
-  const title = name || draft || gt`New thread`;
+  const title = usePaneTitle(source, active);
+  const startDrag = useThreadTileDrag(source, "tab", title);
   const closeLabel = gt`Close ${{ title }}`;
   return (
     <div
       role="presentation"
       className={cn(
-        "flex min-w-24 max-w-48 shrink-0 items-center gap-1 rounded-md pr-1",
+        "relative flex min-w-24 max-w-48 shrink-0 items-center gap-1 rounded-md pr-1",
+        "before:pointer-events-none before:absolute before:inset-y-0 before:w-0.5 before:rounded-full before:bg-primary before:hidden data-[thread-context-over=before]:before:-left-0.75 data-[thread-context-over=before]:before:block data-[thread-context-over=after]:before:-right-0.75 data-[thread-context-over=after]:before:block",
         active
           ? "bg-accent text-foreground"
           : "text-muted-foreground hover:bg-muted hover:text-foreground",
@@ -146,7 +154,8 @@ function ThreadTab({
             aria-label={title}
             aria-description={status?.label}
             tabIndex={active ? 0 : -1}
-            className="flex h-7 min-w-0 flex-1 cursor-pointer items-center gap-1.5 rounded-sm pl-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            className="flex h-7 min-w-0 flex-1 touch-none cursor-grab items-center active:cursor-grabbing gap-1.5 rounded-sm pl-2 text-xs outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            onPointerDown={startDrag}
             onClick={select}
           />
         }
@@ -216,6 +225,7 @@ export function ThreadPaneTabs({ tabs, selected, onSelect, onClose }: ThreadPane
     <div
       ref={strip}
       data-tile-actions
+      data-thread-tab-strip
       role="tablist"
       aria-label={gt`Threads`}
       className={cn(

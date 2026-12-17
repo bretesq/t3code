@@ -7,7 +7,7 @@ import { threadKey } from "@t3tools/client-runtime/state/entities";
 import type { ScopedThreadRef } from "@t3tools/contracts";
 import { useNavigate } from "@tanstack/react-router";
 import { useGT } from "gt-react";
-import { Maximize2Icon, Minimize2Icon, XIcon } from "lucide-react";
+import { Maximize2Icon, MinusIcon, Minimize2Icon, PanelTopOpenIcon, XIcon } from "lucide-react";
 import { useLayoutEffect, useRef, useState, type ComponentType, type CSSProperties } from "react";
 
 import { useComposerDraftStore, type DraftId } from "../composerDraftStore";
@@ -31,8 +31,9 @@ import {
   selectTileTab,
   tileCanvasGeometry,
   tileTabs,
-  MAX_TILE_SPLIT,
-  MIN_TILE_SPLIT,
+  collapseTile,
+  snapTileSplit,
+  type TileLeaf,
   dropThreadOnTile,
   layoutThreads,
   removeTile,
@@ -47,7 +48,7 @@ import { BackgroundThreadContext, HiddenThreadContext } from "./chat/backgroundT
 import { SplitThreadControls } from "./SplitThreadControls";
 import { ThreadLayoutMenu } from "./ThreadLayoutMenu";
 import { ThreadTileDragHandle, ThreadTileDropTarget } from "./ThreadTileDrag";
-import { ThreadPaneActivity, ThreadPaneTabs } from "./ThreadPaneTabs";
+import { ThreadPaneActivity, ThreadPaneTabs, usePaneTitle } from "./ThreadPaneTabs";
 import { ThreadTileContext } from "./threadTileContext";
 import { Button } from "./ui/button";
 import { SharedTooltipTrigger } from "./ui/shared-tooltip";
@@ -122,9 +123,21 @@ function TileControls({
     if (!layout) return;
     const next = removePane(layout, source);
     const closingActive = scopedThreadKey(active) === scopedThreadKey(source);
-    const focus = closingActive ? layoutPanes(next)[0]?.ref : active;
+    const remaining = layoutPanes(next);
+    const focus = closingActive
+      ? (remaining.find((pane) => !pane.collapsed) ?? remaining[0])?.ref
+      : active;
     useThreadTileStore.getState().setLayout(next, focus ?? null);
     if (closingActive && focus) activate(focus);
+  };
+  const collapse = () => {
+    if (!layout) return;
+    const next = collapseTile(layout, source);
+    const closingActive = scopedThreadKey(active) === scopedThreadKey(source);
+    const focus = closingActive ? layoutPanes(next).find((pane) => !pane.collapsed)?.ref : active;
+    if (!focus || next === layout) return;
+    useThreadTileStore.getState().setLayout(next, focus);
+    if (closingActive) activate(focus);
   };
   const maximizeLabel = maximized ? gt`Restore panes` : gt`Maximize pane`;
   const toggleMaximize = () => {
@@ -160,6 +173,22 @@ function TileControls({
       />
       {paneCount > 1 ? (
         <>
+          {!maximized ? (
+            <SharedTooltipTrigger
+              label={gt`Collapse pane`}
+              side="bottom"
+              render={
+                <Button
+                  size="icon-xs"
+                  variant="ghost-muted"
+                  aria-label={gt`Collapse pane`}
+                  onClick={collapse}
+                >
+                  <MinusIcon />
+                </Button>
+              }
+            />
+          ) : null}
           <SharedTooltipTrigger
             label={maximizeLabel}
             side="bottom"
@@ -194,6 +223,32 @@ function TileControls({
   );
 }
 
+function CollapsedPane({ pane }: { pane: TileLeaf }) {
+  const gt = useGT();
+  const activate = useActivateThread();
+  const title = usePaneTitle(pane.ref, false);
+  const label = gt`Restore pane ${{ title }}`;
+  return (
+    <Button
+      size="xs"
+      variant="outline"
+      className="max-w-60 shrink-0"
+      aria-label={label}
+      title={label}
+      onClick={() => activate(pane.ref)}
+    >
+      <PanelTopOpenIcon />
+      <span dir="auto" className="truncate">
+        {title}
+      </span>
+      {pane.tabs ? (
+        <span className="text-muted-foreground tabular-nums">{pane.tabs.length}</span>
+      ) : null}
+      <ThreadPaneActivity source={pane.ref} />
+    </Button>
+  );
+}
+
 function rectStyle(rect: TileRect): CSSProperties {
   return {
     left: rect.left + "%",
@@ -211,7 +266,7 @@ function TileDivider({
   resize: (value: number, commit: boolean) => void;
 }) {
   const gt = useGT();
-  const moved = useRef(false);
+  const pending = useRef<number | null>(null);
   const vertical = divider.direction === "right";
   const { rect, split } = divider;
   const position = vertical
@@ -235,8 +290,8 @@ function TileDivider({
         aria-label={gt`Resize tiles`}
         aria-orientation={vertical ? "vertical" : "horizontal"}
         aria-valuenow={Math.round(split)}
-        aria-valuemin={Math.min(MIN_TILE_SPLIT, Math.round(split))}
-        aria-valuemax={Math.max(MAX_TILE_SPLIT, Math.round(split))}
+        aria-valuemin={Math.round(divider.minSplit)}
+        aria-valuemax={Math.round(divider.maxSplit)}
         className={cn(
           "absolute touch-none before:absolute before:bg-border hover:before:bg-primary focus-visible:before:bg-primary active:before:bg-primary [-webkit-app-region:no-drag]",
           vertical
@@ -247,32 +302,44 @@ function TileDivider({
           if (event.button !== 0) return;
           event.preventDefault();
           event.currentTarget.focus({ preventScroll: true });
-          moved.current = false;
+          pending.current = null;
           event.currentTarget.setPointerCapture(event.pointerId);
         }}
         onPointerMove={(event) => {
           if (!event.currentTarget.hasPointerCapture(event.pointerId)) return;
           const box = event.currentTarget.closest("[data-tile-layout]")?.getBoundingClientRect();
           if (!box) return;
-          moved.current = true;
-          const percent = vertical
-            ? (event.clientX - box.left) / box.width
-            : (event.clientY - box.top) / box.height;
-          resize(
-            ((percent * 100 - (vertical ? rect.left : rect.top)) /
-              (vertical ? rect.width : rect.height)) *
-              100,
-            false,
-          );
+          const span = vertical ? box.width : box.height;
+          const length = (span * (vertical ? rect.width : rect.height)) / 100;
+          if (!length) return;
+          const start = vertical
+            ? box.left + (rect.left * span) / 100
+            : box.top + (rect.top * span) / 100;
+          const offset = (vertical ? event.clientX : event.clientY) - start;
+          const value = snapTileSplit((offset * 100) / length, length, divider);
+          if (pending.current === value) return;
+          pending.current = value;
+          resize(value, false);
         }}
         onLostPointerCapture={() => {
-          if (moved.current) resize(split, true);
+          if (pending.current !== null) resize(pending.current, true);
+          pending.current = null;
         }}
         onDoubleClick={() => resize(50, true)}
         onKeyDown={(event) => {
+          if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+          if (event.key === "Enter") {
+            event.preventDefault();
+            resize(50, true);
+            return;
+          }
           if (event.key !== reduceKey && event.key !== increaseKey) return;
           event.preventDefault();
-          resize(split + (event.key === reduceKey ? -5 : 5), true);
+          const next = Math.max(
+            divider.minSplit,
+            Math.min(divider.maxSplit, split + (event.key === reduceKey ? -5 : 5)),
+          );
+          if (next !== split) resize(next, true);
         }}
       />
     </div>
@@ -402,11 +469,11 @@ function WorkspacePane({
       {source && desktop && !background && !concealed ? (
         <ThreadTileDropTarget
           source={source}
-          onDrop={(incoming, zone, origin) => {
+          onDrop={(incoming, zone, origin, index) => {
             const base = layout ?? { ref: source };
-            const next = dropThreadOnTile(base, source, incoming, zone, origin);
+            const next = dropThreadOnTile(base, source, incoming, zone, origin, index);
             if (next === base) return;
-            useThreadTileStore.getState().setLayout(next, incoming);
+            useThreadTileStore.getState().setLayout(next, incoming, maximized && zone === "center");
             activate(incoming);
           }}
         />
@@ -455,15 +522,11 @@ export function ThreadTiles({
     visible && primary && ("direction" in visible || visible.tabs)
       ? selectTileTab(visible, primary)
       : null;
-  const groups = layoutPanes(layout);
-  const threads = groups.flatMap(tileTabs);
+  const allGroups = layoutPanes(layout);
+  const groups = allGroups.filter((pane) => !pane.collapsed);
+  const collapsed = allGroups.filter((pane) => pane.collapsed);
+  const threads = allGroups.flatMap(tileTabs);
   const activate = useActivateThread();
-  const onCycle = useThreadTileShortcuts({
-    enabled: desktop && !background,
-    active: primary,
-    threads: groups.map((group) => group.ref),
-    activate,
-  });
   const zoom = useThreadTileStore((state) => state.maximized);
   const maximized = groups.length > 1 && zoom;
   // Keep the original ChatView mounted through a split, including when its slot moves.
@@ -493,6 +556,20 @@ export function ThreadTiles({
         size.height,
       )
     : null;
+  const resize = (path: string, split: number) => {
+    if (!layout) return;
+    setDrag(null);
+    useThreadTileStore.getState().setLayout(resizeTile(layout, path, split), primary);
+  };
+  const onCycle = useThreadTileShortcuts({
+    enabled: desktop && !background,
+    active: primary,
+    layout,
+    geometry,
+    maximized,
+    resize,
+    activate,
+  });
   const panes = geometry?.panes ?? [{ ref: primary, rect: null }];
   const canvas =
     geometry && !maximized
@@ -505,56 +582,65 @@ export function ThreadTiles({
     item?.scrollIntoView({ block: "nearest", inline: "nearest" });
   }, [primaryKey, background, maximized, groups.length]);
   return (
-    <div
-      ref={viewport}
-      className={layout ? "flex min-h-0 min-w-0 flex-1 overflow-auto" : "contents"}
-    >
+    <div className={layout ? "flex min-h-0 min-w-0 flex-1 flex-col" : "contents"}>
       <div
-        style={canvas}
-        data-tile-layout={layout ? "" : undefined}
-        className={layout ? "relative min-h-0 flex-1 overflow-hidden" : "contents"}
+        ref={viewport}
+        className={layout ? "flex min-h-0 min-w-0 flex-1 overflow-auto" : "contents"}
       >
-        {panes.map(({ ref, rect }, index) => {
-          const group = groups[index];
-          const tabs = group ? tileTabs(group) : [];
-          const key = tabs[0] && scopedThreadKey(tabs[0]);
-          return (
-            <WorkspacePane
-              key={key && key !== mainKey ? key : "main"}
-              tabs={tabs}
-              paneCount={groups.length}
-              maximized={maximized}
-              onCycle={onCycle}
-              source={ref}
-              active={primary}
-              current={!ref || scopedThreadKey(ref) === primaryKey}
-              layout={layout}
-              threads={threads}
-              rect={maximized ? { left: 0, top: 0, width: 100, height: 100 } : rect}
-              target={target}
-              background={background}
-              desktop={desktop}
-              View={View}
-            />
-          );
-        })}
-        {layout &&
-          !maximized &&
-          saved &&
-          geometry?.dividers.map((divider) => (
-            <TileDivider
-              key={divider.path}
-              divider={divider}
-              resize={(value, commit) => {
-                const next = resizeTile(layout, divider.path, value);
-                if (commit) {
-                  setDrag(null);
-                  useThreadTileStore.getState().setLayout(next, primary);
-                } else setDrag({ base: saved, next });
-              }}
-            />
-          ))}
+        <div
+          style={canvas}
+          data-tile-layout={layout ? "" : undefined}
+          className={layout ? "relative min-h-0 flex-1 overflow-hidden" : "contents"}
+        >
+          {panes.map(({ ref, rect }, index) => {
+            const group = groups[index];
+            const tabs = group ? tileTabs(group) : [];
+            const key = tabs[0] && scopedThreadKey(tabs[0]);
+            return (
+              <WorkspacePane
+                key={key && key !== mainKey ? key : "main"}
+                tabs={tabs}
+                paneCount={groups.length}
+                maximized={maximized}
+                onCycle={onCycle}
+                source={ref}
+                active={primary}
+                current={!ref || scopedThreadKey(ref) === primaryKey}
+                layout={layout}
+                threads={threads}
+                rect={maximized ? { left: 0, top: 0, width: 100, height: 100 } : rect}
+                target={target}
+                background={background}
+                desktop={desktop}
+                View={View}
+              />
+            );
+          })}
+          {layout &&
+            !maximized &&
+            saved &&
+            geometry?.dividers.map((divider) => (
+              <TileDivider
+                key={divider.path}
+                divider={divider}
+                resize={(value, commit) => {
+                  if (commit) resize(divider.path, value);
+                  else setDrag({ base: saved, next: resizeTile(layout, divider.path, value) });
+                }}
+              />
+            ))}
+        </div>
       </div>
+      {!maximized && collapsed.length > 0 ? (
+        <div
+          data-tile-actions
+          className="flex shrink-0 items-center gap-1 overflow-x-auto border-t border-border bg-muted/30 px-2 py-1 [-webkit-app-region:no-drag]"
+        >
+          {collapsed.map((pane) => (
+            <CollapsedPane key={scopedThreadKey(pane.ref)} pane={pane} />
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 }

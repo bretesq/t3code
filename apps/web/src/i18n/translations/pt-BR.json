@@ -23433,6 +23433,8 @@
   "2dd50cd7c55cacca": "Mostrar threads selecionadas em mosaico",
   "4f7bf9d266d79702": "Sair da visualização em mosaico",
   "df147088ec7c1aea": "Fechar painel",
+  "70a4830ac5ed386f": "Recolher painel",
+  "cb864b14d3da7315": ["Restaurar painel ", ["title"]],
   "4cbad4de7d0cfa37": "Redimensionar painéis",
   "6dd99823c6e64e88": "Adicionar ao mosaico",
   "b0c21a3d707311d5": "Mostrar ao lado da thread atual",

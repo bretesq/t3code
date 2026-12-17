@@ -7,6 +7,8 @@ import { useThreadTileStore, tileStartupPath } from "./threadTileStore";
 import {
   addTileTab,
   arrangeTiles,
+  collapseTile,
+  snapTileSplit,
   defaultLayout,
   dropThreadOnTile,
   layoutPanes,
@@ -146,6 +148,37 @@ it("keeps the canvas proportional to the number of panes when splitting one side
   expect(tall.panes.map(({ rect }) => rect.height)).toEqual([100, 50, 50, 100]);
 });
 
+it("collapses a tab group without losing its slot or changing nested divider paths", () => {
+  const layout = addTileTab(resizeTile(defaultLayout([a, b, c])!, "", 60), a, d);
+  const collapsed = collapseTile(layout, d);
+  expect(parseTileLayout(JSON.parse(JSON.stringify(collapsed)))).toEqual(collapsed);
+  expect(layoutThreads(collapsed)).toEqual([a, d, b, c]);
+  const geometry = tileCanvasGeometry(collapsed, 432, 310, 640, 700);
+  expect(geometry.canvasWidth).toBe(640);
+  expect(geometry.panes.map(({ ref }) => ref)).toEqual([b, c]);
+  expect(geometry.dividers.map(({ path }) => path)).toEqual(["1"]);
+  const resized = resizeTile(collapsed, "1", 55);
+  expect(selectTileTab(resized, d)).toEqual(resizeTile(layout, "1", 55));
+  expect(selectTileTab(collapsed, a)).toEqual(selectTileTab(layout, a));
+  const single = collapseTile(collapsed, b);
+  expect(collapseTile(single, c)).toBe(single);
+  expect(tileGeometry(single).panes).toEqual([
+    { ref: c, rect: { left: 0, top: 0, width: 100, height: 100 } },
+  ]);
+});
+
+it("snaps a dragged divider near common proportions in pixels while respecting minimum sizes", () => {
+  const layout = defaultLayout([a, b])!;
+  const wide = tileCanvasGeometry(layout, 400, 280, 1500, 600).dividers[0]!;
+  expect(snapTileSplit(33, 1500, wide)).toBeCloseTo(100 / 3);
+  expect(snapTileSplit(66.9, 1500, wide)).toBeCloseTo(200 / 3);
+  expect(snapTileSplit(50.4, 1500, wide)).toBe(50);
+  expect(snapTileSplit(51, 1500, wide)).toBe(51);
+  const narrow = tileCanvasGeometry(layout, 400, 280, 1000, 600).dividers[0]!;
+  expect(snapTileSplit(33, 1000, narrow)).toBe(40);
+  expect(snapTileSplit(68, 1000, narrow)).toBe(60);
+});
+
 it("rejects duplicate editors, invalid references and corrupt saved trees", () => {
   const layout = defaultLayout([a, b])!;
   expect(splitTile(layout, b, "right", a)).toBe(layout);
@@ -188,4 +221,22 @@ it("resumes the saved pane only on a fresh launch and clears the layout on exit"
   store.setThreads([]);
   await useThreadTileStore.persist.rehydrate();
   expect(useThreadTileStore.getState().layout).toBeNull();
+});
+
+it("moves tabs by insertion slot without replacing another thread or duplicating the selected tab", () => {
+  const group = addTileTab(addTileTab({ ref: a }, a, b), b, c);
+  const reordered = dropThreadOnTile(group, c, a, "center", "tab", 2);
+  expect(reordered).toEqual({ ref: a, tabs: [b, a, c] });
+  expect(dropThreadOnTile(reordered, a, a, "center", "tab", 2)).toBe(reordered);
+  const split = dropThreadOnTile(reordered, a, a, "left", "tab");
+  expect(layoutPanes(split)).toEqual([{ ref: a }, { ref: c, tabs: [b, c] }]);
+  const grouped = addTileTab(split, a, d);
+  const inserted = dropThreadOnTile(grouped, c, d, "center", "tab", 0);
+  expect(layoutPanes(inserted)).toEqual([{ ref: a }, { ref: d, tabs: [d, b, c] }]);
+  const appended = dropThreadOnTile(inserted, a, c, "center", "tab");
+  expect(layoutPanes(appended)).toEqual([
+    { ref: c, tabs: [a, c] },
+    { ref: d, tabs: [d, b] },
+  ]);
+  expect(parseTileLayout(appended)).toEqual(appended);
 });

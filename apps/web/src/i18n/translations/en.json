@@ -23125,6 +23125,8 @@
   "2dd50cd7c55cacca": "Tile selected threads",
   "4f7bf9d266d79702": "Exit tiled view",
   "df147088ec7c1aea": "Close tile",
+  "70a4830ac5ed386f": "Collapse pane",
+  "cb864b14d3da7315": ["Restore pane ", ["title"]],
   "4cbad4de7d0cfa37": "Resize tiles",
   "6dd99823c6e64e88": "Add to tiles",
   "b0c21a3d707311d5": "Tile with current thread",

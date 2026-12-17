@@ -514,6 +514,17 @@ it("reopens a saved layout with the active pane and drafts intact after maximizi
   const tile = page.getByRole("region", { name: second.title });
   await userEvent.click(tile.getByTestId("composer-editor"));
   await insertText("Implement note");
+  const divider = page.getByRole("separator", { name: "Resize tiles" });
+  (divider.element() as HTMLElement).focus();
+  await userEvent.keyboard("{ArrowRight}");
+  await expect.element(divider).toHaveAttribute("aria-valuenow", "55");
+  await userEvent.keyboard("{Enter}");
+  await expect.element(divider).toHaveAttribute("aria-valuenow", "50");
+  await userEvent.click(tile.getByRole("button", { name: "Collapse pane" }));
+  await expect.element(divider).not.toBeInTheDocument();
+  await expect.element(first.getByTestId("composer-editor")).toHaveTextContent("Review note");
+  await userEvent.click(button(`Restore pane ${second.title}`));
+  await expect.element(tile.getByTestId("composer-editor")).toHaveTextContent("Implement note");
   await userEvent.click(tile.getByRole("button", { name: "Saved layouts" }));
   await userEvent.fill(page.getByRole("textbox", { name: "Layout name" }), "Review pair");
   await userEvent.click(button("Save"));
@@ -540,6 +551,20 @@ it("reopens a saved layout with the active pane and drafts intact after maximizi
   const mod = navigator.platform.includes("Mac") ? "Meta" : "Control";
   await userEvent.keyboard(`{${mod}>}{Alt>}{BracketLeft}{/Alt}{/${mod}}`);
   await expect.element(first.getByTestId("composer-editor")).toHaveFocus();
+  await userEvent.keyboard(`{${mod}>}{Alt>}{ArrowRight}{/Alt}{/${mod}}`);
+  await expect.element(tile.getByTestId("composer-editor")).toHaveFocus();
+  const modify = (key: string) =>
+    userEvent.keyboard(`{${mod}>}{Alt>}{Shift>}{${key}}{/Shift}{/Alt}{/${mod}}`);
+  await modify("KeyH");
+  await expect.element(divider).toHaveAttribute("aria-valuenow", "45");
+  await modify("ArrowLeft");
+  await expect
+    .element(page.getByRole("tab", { name: second.title }))
+    .toHaveAttribute("aria-selected", "true");
+  await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
+  await modify("BracketLeft");
+  await expect.element(page.getByTestId("composer-editor")).toHaveTextContent("Review note");
+  await expect.element(page.getByTestId("composer-editor")).toHaveFocus();
 });
 
 it("keeps drafts in separate tabs while splitting a tab group and rearranging five panes", async () => {

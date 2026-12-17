@@ -30,18 +30,28 @@ In the model picker, use `Left`/`Shift+Tab` to move to the provider list, `Right
 
 On desktop and in wide web windows, split the active pane and choose another thread or start a new one. When the panes need more room, scroll to reach the rest of the layout.
 
-| Action        | Shortcut      |
-| ------------- | ------------- |
-| Split right   | `mod+\`       |
-| Split below   | `mod+shift+\` |
-| Previous pane | `mod+alt+[`   |
-| Next pane     | `mod+alt+]`   |
+| Action                                                  | Shortcut                               |
+| ------------------------------------------------------- | -------------------------------------- |
+| Split right                                             | `mod+\`                                |
+| Split below                                             | `mod+shift+\`                          |
+| Previous pane                                           | `mod+alt+[`                            |
+| Next pane                                               | `mod+alt+]`                            |
+| Focus the pane in a direction                           | `mod+alt+Arrow`                        |
+| Move the current thread into the adjacent pane as a tab | `mod+alt+shift+Arrow`                  |
+| Previous or next tab in this pane                       | `mod+alt+shift+[` or `mod+alt+shift+]` |
+| Move the nearest divider left, down, up, or right       | `mod+alt+shift+H`, `J`, `K`, or `L`    |
 
 On macOS, use Option for Alt. These shortcuts work outside terminals and yield to configured keybindings. Switching panes also works while a pane is maximized.
 
 Drag a sidebar thread to any edge of a chat to split it there. Drop it in the center of a tiled pane to replace the selected thread, or on the composer to attach a reference. Drag the grip in a pane header to move the whole pane and its tabs to an edge or swap with another pane in the center.
 
 Use **Add thread tab** (+) next to the split controls to group sessions in one pane. With a tab focused, use the arrow keys to switch tabs and Delete to close one. Closing a tab keeps its thread and draft. Status icons show running work, pending approvals, questions, errors and unread completions.
+
+Drag a tab along its strip to reorder it, onto another strip to insert it, or into another pane's center to append it. Drop it on a pane edge to split it out.
+
+Drag a divider to resize. It snaps near one third, one half, and two thirds when the panes have enough space. Double-click to equalize the split. With the divider focused, use the arrow keys to resize or Enter to equalize.
+
+Click **Collapse pane** (−) to free up space. Click the pane's title at the bottom of the workspace to bring back its tabs and position.
 
 Open **Saved layouts** in a thread header. Choose **Columns**, **Rows**, **Grid**, or **Primary + stack** to rearrange panes. The last option gives the active pane more space.
 

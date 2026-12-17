@@ -9,6 +9,7 @@ type Direction = "right" | "below";
 export type TileArrangement = "columns" | "rows" | "grid" | "primary";
 export type TileDropEdge = "left" | "right" | "top" | "bottom" | "center";
 export interface TileLeaf {
+  readonly collapsed?: boolean;
   readonly ref: ScopedThreadRef;
   readonly tabs?: readonly ScopedThreadRef[];
 }
@@ -63,7 +64,9 @@ export function parseTileLayout(input: unknown): TileLayout | null {
         tabs.push(ref);
       }
       const active = tabs.find((ref) => same(ref, selected));
-      return active ? tabGroup(tabs, active) : null;
+      if (!active) return null;
+      const group = tabGroup(tabs, active);
+      return "collapsed" in node && node.collapsed === true ? { ...group, collapsed: true } : group;
     }
     if (
       "tabs" in node ||
@@ -83,7 +86,8 @@ export function parseTileLayout(input: unknown): TileLayout | null {
     const second = parse(node.second, depth + 1);
     return second ? { direction: node.direction, split: node.split, first, second } : null;
   }
-  return parse(input, 0);
+  const layout = parse(input, 0);
+  return layout && layoutPanes(layout).some((leaf) => !leaf.collapsed) ? layout : null;
 }
 
 const pair = (
@@ -186,8 +190,15 @@ function mapPanes(
 
 export function selectTileTab(layout: TileLayout, ref: ScopedThreadRef): TileLayout {
   return mapPanes(layout, (leaf) =>
-    !same(leaf.ref, ref) && hasTab(leaf, ref) ? { ...leaf, ref } : leaf,
+    (leaf.collapsed || !same(leaf.ref, ref)) && hasTab(leaf, ref)
+      ? tabGroup(tileTabs(leaf), ref)
+      : leaf,
   )!;
+}
+
+export function collapseTile(layout: TileLayout, ref: ScopedThreadRef): TileLayout {
+  if (!layoutPanes(layout).some((leaf) => !leaf.collapsed && !hasTab(leaf, ref))) return layout;
+  return mapPanes(layout, (leaf) => (hasTab(leaf, ref) ? { ...leaf, collapsed: true } : leaf))!;
 }
 
 function withoutTab(leaf: TileLeaf, ref: ScopedThreadRef): TileLeaf | null {
@@ -197,7 +208,8 @@ function withoutTab(leaf: TileLeaf, ref: ScopedThreadRef): TileLeaf | null {
   if (tabs.length === 1) return null;
   const remaining = tabs.toSpliced(index, 1);
   const selected = same(leaf.ref, ref) ? (remaining[index] ?? remaining[index - 1]!) : leaf.ref;
-  return tabGroup(remaining, selected);
+  const group = tabGroup(remaining, selected);
+  return leaf.collapsed ? { ...group, collapsed: true } : group;
 }
 
 export function addTileTab(
@@ -208,11 +220,40 @@ export function addTileTab(
   const target = layoutPanes(layout).find((leaf) => hasTab(leaf, source));
   if (!target) return layout;
   if (hasTab(target, incoming)) return selectTileTab(layout, incoming);
+  return insertTab(layout, target, incoming);
+}
+
+function insertTab(
+  layout: TileLayout,
+  target: TileLeaf,
+  incoming: ScopedThreadRef,
+  index?: number,
+) {
+  const tabs = [...tileTabs(target)];
+  const old = tabs.findIndex((tab) => same(tab, incoming));
+  let slot = index ?? tabs.length;
+  if (old >= 0) {
+    // The pointer identifies a gap in the original strip, before removing the source.
+    if (old < slot) slot--;
+    if (old === slot) return selectTileTab(layout, incoming);
+    tabs.splice(old, 1);
+  }
+  tabs.splice(slot, 0, incoming);
   return mapPanes(layout, (leaf) =>
-    leaf === target
-      ? { ref: incoming, tabs: [...tileTabs(leaf), incoming] }
-      : withoutTab(leaf, incoming),
+    leaf === target ? { ...leaf, ref: incoming, tabs } : withoutTab(leaf, incoming),
   )!;
+}
+
+export function moveTileTab(
+  layout: TileLayout,
+  incoming: ScopedThreadRef,
+  target: ScopedThreadRef,
+  index?: number,
+): TileLayout {
+  const panes = layoutPanes(layout);
+  const to = panes.find((leaf) => hasTab(leaf, target));
+  if (!to || !panes.some((leaf) => hasTab(leaf, incoming))) return layout;
+  return insertTab(layout, to, incoming, index);
 }
 
 export function splitTile(
@@ -229,7 +270,8 @@ export function splitTile(
 
 function exchangeTab(leaf: TileLeaf, oldRef: ScopedThreadRef, next: ScopedThreadRef): TileLeaf {
   const tabs = tileTabs(leaf).map((tab) => (same(tab, oldRef) ? next : tab));
-  return tabGroup(tabs, same(leaf.ref, oldRef) ? next : leaf.ref);
+  const group = tabGroup(tabs, same(leaf.ref, oldRef) ? next : leaf.ref);
+  return leaf.collapsed ? { ...group, collapsed: true } : group;
 }
 
 export function dropThreadOnTile(
@@ -237,13 +279,16 @@ export function dropThreadOnTile(
   target: ScopedThreadRef,
   incoming: ScopedThreadRef,
   edge: TileDropEdge = "center",
-  origin: "thread" | "pane" = "thread",
+  origin: "thread" | "pane" | "tab" = "thread",
+  index?: number,
 ): TileLayout {
-  if (same(target, incoming)) return layout;
+  if (origin === "tab" && edge === "center") return moveTileTab(layout, incoming, target, index);
+  if (same(target, incoming) && origin !== "tab") return layout;
   const panes = layoutPanes(layout);
   const from = panes.find((leaf) => hasTab(leaf, incoming));
   const to = panes.find((leaf) => hasTab(leaf, target));
-  if (!to || (origin === "pane" && (!from || from === to))) return layout;
+  if (!to || (origin !== "thread" && !from)) return layout;
+  if (from === to && (origin === "pane" || !from.tabs)) return layout;
   if (edge === "center") {
     if (from === to) return selectTileTab(layout, incoming);
     return mapPanes(layout, (leaf) => {
@@ -281,6 +326,17 @@ export function resizeTile(layout: TileLayout, path: string, split: number): Til
   return next === layout[side] ? layout : { ...layout, [side]: next };
 }
 
+export function snapTileSplit(
+  split: number,
+  length: number,
+  { minSplit, maxSplit }: { minSplit: number; maxSplit: number },
+) {
+  const snap = [100 / 3, 50, 200 / 3].find(
+    (ratio) => (Math.abs(split - ratio) * length) / 100 <= 8,
+  );
+  return Math.max(minSplit, Math.min(maxSplit, snap ?? split));
+}
+
 export function tileGeometry(layout: TileLayout) {
   const { panes, dividers } = tileCanvasGeometry(layout, 0, 0, 100, 100);
   return { panes, dividers };
@@ -296,36 +352,57 @@ export function tileCanvasGeometry(
   // Clamp against each subtree rather than scaling up the entire canvas to fit its
   // smallest leaf. Repeated splits on one side would otherwise double it at every level.
   const minimum = new Map<TileLayout, { width: number; height: number }>();
-  function measure(node: TileLayout): { width: number; height: number } {
-    if ("ref" in node) return { width: minWidth, height: minHeight };
+  function measure(node: TileLayout): { width: number; height: number } | null {
+    if ("ref" in node) {
+      if (node.collapsed) return null;
+      const size = { width: minWidth, height: minHeight };
+      minimum.set(node, size);
+      return size;
+    }
     const first = measure(node.first);
     const second = measure(node.second);
     const size =
-      node.direction === "right"
-        ? { width: first.width + second.width, height: Math.max(first.height, second.height) }
-        : { height: first.height + second.height, width: Math.max(first.width, second.width) };
-    minimum.set(node, size);
+      !first || !second
+        ? (first ?? second)
+        : node.direction === "right"
+          ? { width: first.width + second.width, height: Math.max(first.height, second.height) }
+          : { height: first.height + second.height, width: Math.max(first.width, second.width) };
+    if (size) minimum.set(node, size);
     return size;
   }
-  const min = measure(layout);
+  const min = measure(layout) ?? { width: 0, height: 0 };
   const canvasWidth = Math.max(availableWidth, min.width, 1);
   const canvasHeight = Math.max(availableHeight, min.height, 1);
   const panes: { ref: ScopedThreadRef; rect: TileRect }[] = [];
-  const dividers: { path: string; rect: TileRect; direction: Direction; split: number }[] = [];
+  const dividers: {
+    path: string;
+    rect: TileRect;
+    direction: Direction;
+    split: number;
+    minSplit: number;
+    maxSplit: number;
+  }[] = [];
   function visit(node: TileLayout, path: string, rect: TileRect) {
     if ("ref" in node) {
-      panes.push({ ref: node.ref, rect });
+      if (!node.collapsed) panes.push({ ref: node.ref, rect });
       return;
     }
+    // Skip empty branches without changing the stored paths used to resize their siblings.
+    const firstMin = minimum.get(node.first);
+    const secondMin = minimum.get(node.second);
+    if (!firstMin) return visit(node.second, path + "1", rect);
+    if (!secondMin) return visit(node.first, path + "0", rect);
     const horizontal = node.direction === "right";
     const size = horizontal ? "width" : "height";
     const offset = horizontal ? "left" : "top";
     const pixels = horizontal ? canvasWidth : canvasHeight;
-    const leafMin = horizontal ? minWidth : minHeight;
-    const low = ((minimum.get(node.first)?.[size] ?? leafMin) * 100) / pixels;
-    const high = rect[size] - ((minimum.get(node.second)?.[size] ?? leafMin) * 100) / pixels;
+    const low = (firstMin[size] * 100) / pixels;
+    const high = rect[size] - (secondMin[size] * 100) / pixels;
     const first = Math.max(low, Math.min(high, (rect[size] * node.split) / 100));
-    dividers.push({ path, rect, direction: node.direction, split: (first * 100) / rect[size] });
+    const split = (first * 100) / rect[size];
+    const minSplit = Math.min(split, Math.max(MIN_TILE_SPLIT, (low * 100) / rect[size]));
+    const maxSplit = Math.max(split, Math.min(MAX_TILE_SPLIT, (high * 100) / rect[size]));
+    dividers.push({ path, rect, direction: node.direction, split, minSplit, maxSplit });
     visit(node.first, path + "0", { ...rect, [size]: first });
     visit(node.second, path + "1", {
       ...rect,

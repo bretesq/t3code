@@ -4,6 +4,7 @@ import { describe, expect, it } from "vite-plus/test";
 import type { EnvironmentId, ScopedThreadRef, ThreadId } from "@t3tools/contracts";
 
 import { act, render } from "../../../test/render";
+import { ThreadPaneTabs } from "../ThreadPaneTabs";
 import { ThreadTileDropTarget } from "../ThreadTileDrag";
 import {
   THREAD_CONTEXT_DROP_EVENT,
@@ -61,6 +62,56 @@ describe("useThreadContextDrop", () => {
     dropThreadContext(point, [source], "pane");
     expect(drafts.get("draft")).toEqual([source.threadId]);
     expect(opened).toEqual(["source-center-pane"]);
+    dropThreadContext(point, [source], "tab");
+    expect(drafts.get("draft")).toEqual([source.threadId]);
+    expect(opened).toEqual(["source-center-pane", "source-center-tab"]);
+  });
+
+  it("inserts tabs on the strip and splits the selected tab at its own edge", async () => {
+    const source = { environmentId: ENVIRONMENT_ID, threadId: "source" as ThreadId };
+    const other = { environmentId: ENVIRONMENT_ID, threadId: "other" as ThreadId };
+    const drops: string[] = [];
+    await using screen = await render(
+      <div data-thread-tile="source" className="relative h-72 w-96">
+        <ThreadPaneTabs
+          tabs={[source, other]}
+          selected={source}
+          onSelect={() => {}}
+          onClose={() => {}}
+        />
+        <ThreadTileDropTarget
+          source={source}
+          onDrop={(_, zone, origin, index) => drops.push([origin, zone, index].join("-"))}
+        />
+      </div>,
+    );
+    const tab = screen.container.querySelector('[role="tab"]')!;
+    const bounds = tab.getBoundingClientRect();
+    const pane = screen.container.querySelector("[data-thread-tile]")!.getBoundingClientRect();
+    const start = { x: bounds.left + 5, y: bounds.top + 5 };
+    const end = { x: pane.right - 8, y: start.y };
+    const edge = { x: pane.left + 4, y: pane.top + pane.height / 2 };
+    const drag = (type: string, point: typeof start) =>
+      tab.dispatchEvent(
+        new PointerEvent(type, {
+          bubbles: true,
+          cancelable: true,
+          isPrimary: true,
+          pointerId: 1,
+          buttons: type === "pointerup" ? 0 : 1,
+          clientX: point.x,
+          clientY: point.y,
+        }),
+      );
+    drag("pointerdown", start);
+    drag("pointermove", end);
+    expect(screen.container.querySelector("[data-thread-context-over=after]")).not.toBeNull();
+    drag("pointerup", end);
+    expect(screen.container.querySelector("[data-thread-context-over]")).toBeNull();
+    drag("pointerdown", start);
+    drag("pointermove", end);
+    drag("pointerup", edge);
+    expect(drops).toEqual(["tab-center-2", "tab-left-"]);
   });
 
   it("splits at a single chat's edges and uses the release position after crossing zones", async () => {

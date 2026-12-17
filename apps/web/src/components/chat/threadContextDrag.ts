@@ -9,12 +9,13 @@ import type { ThreadContextDropRef } from "./threadContextDrop.logic";
 
 export const THREAD_CONTEXT_DROP_EVENT = "t3-thread-context-drop";
 
-export type DragOrigin = "thread" | "pane";
+export type DragOrigin = "thread" | "pane" | "tab";
 
 interface ThreadDrop {
   readonly threads: ReadonlyArray<ThreadContextDropRef>;
   readonly zone: TileDropEdge;
   readonly origin: DragOrigin;
+  readonly index?: number;
 }
 
 export function useThreadContextDrop(
@@ -26,6 +27,7 @@ export function useThreadContextDrop(
     isActive: () => boolean,
     zone: TileDropEdge,
     origin: DragOrigin,
+    index?: number,
   ) => void,
 ) {
   const handleDrop = useEffectEvent(onDrop);
@@ -35,8 +37,8 @@ export function useThreadContextDrop(
     if (!target) return;
     let active = true;
     const listener = (event: Event) => {
-      const { threads, zone, origin } = (event as CustomEvent<ThreadDrop>).detail;
-      handleDrop(threads, () => active, zone, origin);
+      const { threads, zone, origin, index } = (event as CustomEvent<ThreadDrop>).detail;
+      handleDrop(threads, () => active, zone, origin, index);
     };
     target.addEventListener(THREAD_CONTEXT_DROP_EVENT, listener);
     return () => {
@@ -83,7 +85,11 @@ export function useThreadContextDragGhost(): ThreadContextDragGhost | null {
 }
 
 type Point = { x: number; y: number };
-type DropTarget = { element: HTMLElement; zone: TileDropEdge };
+type DropTarget = {
+  element: HTMLElement;
+  zone: TileDropEdge;
+  slot?: { marker: HTMLElement; side: "before" | "after"; index: number };
+};
 let overTarget: DropTarget | null = null;
 
 function dropZone(point: Point, bounds: DOMRect): TileDropEdge {
@@ -96,6 +102,16 @@ function dropZone(point: Point, bounds: DOMRect): TileDropEdge {
   return y < 0.5 ? "top" : "bottom";
 }
 
+function insertionSlot(strip: HTMLElement, x: number): DropTarget["slot"] {
+  const items = strip.querySelectorAll<HTMLElement>(":scope > [role=presentation]");
+  for (const [index, marker] of items.entries()) {
+    const rect = marker.getBoundingClientRect();
+    if (x < rect.left + rect.width / 2) return { marker, side: "before", index };
+  }
+  const marker = items[items.length - 1];
+  if (marker) return { marker, side: "after", index: items.length };
+}
+
 function findDropTarget(
   point: Point,
   thread: ScopedThreadRef | undefined,
@@ -104,21 +120,36 @@ function findDropTarget(
   const hit = document.elementFromPoint(point.x, point.y);
   if (!hit) return null;
   // The composer claims sidebar references, even inside the bottom split zone.
-  if (origin !== "pane") {
+  if (origin === "thread") {
     const composer = hit.closest<HTMLElement>(`[${DROP_TARGET_ATTRIBUTE}]`);
     if (composer) return { element: composer, zone: "center" };
   }
   const host = hit.closest<HTMLElement>("[data-thread-tile], [data-tile-drop-host]");
   if (!host || !thread || isThreadPoppedOut(thread)) return null;
   const element = host.querySelector<HTMLElement>(":scope > [data-thread-tile-drop]");
-  if (!element || element.dataset.threadTileDrop === scopedThreadKey(thread)) return null;
+  if (!element) return null;
+  const key = scopedThreadKey(thread);
+  if (origin === "tab") {
+    const strip = hit.closest<HTMLElement>("[data-thread-tab-strip]");
+    const slot = strip && insertionSlot(strip, point.x);
+    if (slot) return { element, zone: "center", slot };
+  } else if (element.dataset.threadTileDrop === key) return null;
   // The single-thread host uses display:contents. Its overlay fills the positioned sidebar inset.
   const tiled = host.hasAttribute("data-thread-tile");
   const frame = tiled ? host : host.closest('[data-slot="sidebar-inset"]');
   if (!frame) return null;
   const zone = dropZone(point, frame.getBoundingClientRect());
-  if (!tiled && zone === "center") return null;
+  if (
+    zone === "center" &&
+    (!tiled || (origin === "tab" && host.querySelector(`[data-thread-tab="${CSS.escape(key)}"]`)))
+  )
+    return null;
   return { element, zone };
+}
+
+function clearPreview() {
+  (overTarget?.slot?.marker ?? overTarget?.element)?.removeAttribute(DROP_OVER_ATTRIBUTE);
+  overTarget = null;
 }
 
 export function moveThreadContextDrag(
@@ -128,9 +159,18 @@ export function moveThreadContextDrag(
   origin: DragOrigin = "thread",
 ) {
   const target = findDropTarget(point, thread, origin);
-  if (target?.element !== overTarget?.element || target?.zone !== overTarget?.zone) {
-    overTarget?.element.removeAttribute(DROP_OVER_ATTRIBUTE);
-    if (target) {
+  if (
+    target?.element !== overTarget?.element ||
+    target?.zone !== overTarget?.zone ||
+    target?.slot?.marker !== overTarget?.slot?.marker ||
+    target?.slot?.side !== overTarget?.slot?.side
+  ) {
+    clearPreview();
+    if (target?.slot) {
+      target.slot.marker.setAttribute(DROP_OVER_ATTRIBUTE, target.slot.side);
+    } else if (target && origin === "tab" && target.zone === "center") {
+      target.element.setAttribute(DROP_OVER_ATTRIBUTE, "tab");
+    } else if (target) {
       const tile = target.element.hasAttribute("data-thread-tile-drop");
       const key = thread && CSS.escape(scopedThreadKey(thread));
       const incoming =
@@ -147,8 +187,7 @@ export function moveThreadContextDrag(
 }
 
 export function endThreadContextDrag() {
-  overTarget?.element.removeAttribute(DROP_OVER_ATTRIBUTE);
-  overTarget = null;
+  clearPreview();
   setGhost(null);
 }
 
@@ -161,7 +200,12 @@ export function dropThreadContext(
   if (!target || threads.length === 0) return false;
   target.element.dispatchEvent(
     new CustomEvent<ThreadDrop>(THREAD_CONTEXT_DROP_EVENT, {
-      detail: { threads, zone: target.zone, origin },
+      detail: {
+        threads,
+        zone: target.zone,
+        origin,
+        ...(target.slot && { index: target.slot.index }),
+      },
     }),
   );
   return true;
